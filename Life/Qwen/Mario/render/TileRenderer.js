@@ -65,7 +65,7 @@ class TileRenderer {
         ctx.fillStyle = grad;
         ctx.fillRect(sx, sy, TILE_SIZE, TILE_SIZE);
 
-        if (row === 8) {
+        if (row === 9) {
             const grassGrad = ctx.createLinearGradient(sx, sy, sx, sy + 8);
             grassGrad.addColorStop(0, '#00D800');
             grassGrad.addColorStop(0.5, '#00A800');

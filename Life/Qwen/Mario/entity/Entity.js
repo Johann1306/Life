@@ -13,6 +13,9 @@ class Entity {
         this.vy = 0;
         this.alive = true;
         this.grounded = false;
+        // Pre-move position — updated by moveAndCollide each frame
+        this.prevX = x;
+        this.prevY = y;
     }
 
     getBounds() {

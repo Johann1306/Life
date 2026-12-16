@@ -23,3 +23,5 @@ const COIN_SCORE = 200;
 const MUSHROOM_SCORE = 1000;
 const FLAG_SCORE = 100;
 const GOOMBA_SQUISH_DURATION = 30;
+const JUMP_BUFFER_FRAMES = 6;   // logic frames a jump press stays valid after being pressed
+const COYOTE_TIME_FRAMES = 5;   // logic frames after leaving a ledge where a jump is still allowed

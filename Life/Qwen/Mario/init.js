@@ -7,7 +7,7 @@
     const tileMap = new TileMap(LEVEL_GRID);
 
     // 2. Create Mario at spawn position (col 2, row 11)
-    const mario = new Mario(64, 352);
+    const mario = new Mario(64, 256);
 
     // 3. Save original Goomba positions for reset
     ENTITY_SPAWNS.forEach((s, i) => { s._origX = s.x; });

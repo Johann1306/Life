@@ -116,7 +116,7 @@ class GameLoop {
                 if (this.input.consumeJump()) {
                     // Full reset
                     this.state.score = 0; this.state.coins = 0; this.state.lives = 3;
-                    this.mario = new Mario(64, 352);
+                    this.mario = new Mario(64, 256);
                     this.goombas.forEach(g => { g.alive = true; g.squished = false; g.x = g._origX || g.x; });
                     this.coins = []; this.mushrooms = []; this.popups = [];
                     this.state.time = 400; this.state.timerAccumulator = 0;
@@ -150,7 +150,7 @@ class GameLoop {
                     this.popups.push(new ScorePopup(col * TILE_SIZE, (top - 1) * TILE_SIZE, '+200'));
 
                     // Maybe spawn mushroom from specific block
-                    if (col === 92 && top === 5) {
+                    if (col === 22 && top === 8) {
                         const mush = new Mushroom(col * TILE_SIZE, (top - 1) * TILE_SIZE);
                         this.mushrooms.push(mush);
                     }

@@ -21,15 +21,19 @@ class Mushroom extends Entity {
             return;
         }
 
-        this.vy += GRAVITY;
-        if (this.vy > MAX_FALL_SPEED) this.vy = MAX_FALL_SPEED;
+        // Gravity only when airborne (same pattern as Goomba/Mario:
+        // resting entities keep vy=0 and the vy===0 support check holds them).
+        if (!this.grounded) {
+            this.vy += GRAVITY;
+            if (this.vy > MAX_FALL_SPEED) this.vy = MAX_FALL_SPEED;
+        } else {
+            this.vy = 0;
+        }
 
-        this.x += this.vx;
-        if (resolveX(this, tileMap)) this.vx = -this.vx; // bounce off wall
-
-        this.y += this.vy;
-        this.grounded = false;
-        resolveY(this, tileMap);
+        const preVx = this.vx; // moveAndCollide zeroes vx on a wall hit
+        const result = moveAndCollide(this, tileMap);
+        if (result.hitWallLeft || result.hitWallRight) this.vx = -preVx; // bounce off wall
+        this.grounded = result.hitFloor;
 
         if (this.y > GAME_HEIGHT + TILE_SIZE) this.alive = false;
     }

@@ -19,6 +19,14 @@ class Goomba extends Entity {
             return;
         }
 
+        // Edge detection BEFORE moving: if the tile ahead of the leading foot
+        // has no floor beneath it, turn around so we never walk off a ledge.
+        const footCol = Math.floor((this.vx > 0 ? this.x + this.width : this.x) / TILE_SIZE);
+        const belowRow = Math.floor((this.y + this.height) / TILE_SIZE);
+        if (!tileMap.isSolid(footCol, belowRow)) {
+            this.vx = -this.vx;
+        }
+
         // Gravity (only when airborne)
         if (!this.grounded) {
             this.vy += GRAVITY;
@@ -27,21 +35,13 @@ class Goomba extends Entity {
             this.vy = 0;
         }
 
-        this.x += this.vx;
-        resolveX(this, tileMap);
-        // Reverse on wall hit
-        if (this.vx !== 0 && !this._wasMovingThisFrame) { /* keep direction */ }
+        // Move + resolve tile collisions (X first, then Y)
+        const result = moveAndCollide(this, tileMap);
+        this.grounded = result.hitFloor || this.grounded;
 
-        this.y += this.vy;
-        const yResult = resolveY(this, tileMap);
-        this.grounded = yResult.grounded;
-
-        // Edge detection: if about to walk off platform, turn around
-        const footCol = Math.floor((this.vx > 0 ? this.x + this.width : this.x) / TILE_SIZE);
-        const belowRow = Math.floor((this.y + this.height + 2) / TILE_SIZE);
-        if (this.grounded && !tileMap.isSolid(footCol, belowRow)) {
-            this.vx = -this.vx;
-        }
+        // Reverse direction on wall hit
+        if (result.hitWallRight) this.vx = -GOOMBA_SPEED;
+        else if (result.hitWallLeft) this.vx = GOOMBA_SPEED;
 
         // Animation
         this.animTimer++;

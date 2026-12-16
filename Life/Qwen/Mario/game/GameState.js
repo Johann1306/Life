@@ -48,7 +48,9 @@ class GameState {
 
     handleMarioVsGoomba(mario, goomba) {
         if (goomba.squished || !goomba.alive) return;
-        if (mario.vy > 0 && mario.y + mario.height - 8 < goomba.y + goomba.height / 2) {
+        // Stomp: falling AND Mario's feet were at or above the goomba's head last frame
+        const wasAbove = (mario.prevY + mario.height) <= goomba.y + 8;
+        if (mario.vy > 0 && wasAbove) {
             mario.vy = MARIO_JUMP * 0.6;
             goomba.stomp();
             this.score += STOMP_SCORE;

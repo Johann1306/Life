@@ -18,6 +18,9 @@ class Mario extends Entity {
         this.lives = 3;
         this.isMoving = false;          // for idle vs walk animation
         this.idleTimer = 0;             // for idle breathing
+        this.jumpBuffer = 0;            // frames remaining on a buffered jump press
+        this.coyoteTime = 0;            // frames remaining of coyote time after leaving a ledge
+        this.ceilingHitCols = [];       // tile columns hit by the head this frame
     }
 
     update(input, tileMap) {
@@ -36,7 +39,7 @@ class Mario extends Entity {
         }
         if (Math.abs(this.vx) > MARIO_SPEED) this.vx = Math.sign(this.vx) * MARIO_SPEED;
 
-        // Gravity (only when airborne — grounded entities get vy=0 from resolveY)
+        // Gravity (only when airborne — grounded entities get vy=0 from moveAndCollide)
         if (!this.grounded) {
             this.vy += GRAVITY;
             if (this.vy > MAX_FALL_SPEED) this.vy = MAX_FALL_SPEED;
@@ -44,10 +47,28 @@ class Mario extends Entity {
             this.vy = 0;
         }
 
-        // Jump trigger
-        if (this.grounded && input.consumeJump()) {
+        // Jump buffer: a press stays valid for JUMP_BUFFER_FRAMES, so pressing
+        // slightly before landing still jumps on touchdown — but a press made
+        // long before landing expires in mid-air and causes no "rebound" bounce.
+        if (input.consumeJump()) {
+            this.jumpBuffer = JUMP_BUFFER_FRAMES;
+        } else if (this.jumpBuffer > 0) {
+            this.jumpBuffer--;
+        }
+
+        // Coyote time: a jump is still allowed for a few frames after walking
+        // off a ledge.
+        if (this.grounded) {
+            this.coyoteTime = COYOTE_TIME_FRAMES;
+        } else if (this.coyoteTime > 0) {
+            this.coyoteTime--;
+        }
+
+        if (this.jumpBuffer > 0 && (this.grounded || this.coyoteTime > 0)) {
             this.vy = MARIO_JUMP;
             this.grounded = false;
+            this.jumpBuffer = 0;
+            this.coyoteTime = 0;
         }
 
         // Variable jump height (cut short on release)
@@ -55,17 +76,14 @@ class Mario extends Entity {
             this.vy = MIN_JUMP_VELOCITY;
         }
 
-        // Resolve X then Y separately
-        this.x += this.vx;
-        resolveX(this, tileMap);
+        // Move + resolve tile collisions in one pass (X first, then Y)
+        const result = moveAndCollide(this, tileMap);
+        this.ceilingHitCols = result.hitCeilingCols;
 
-        this.y += this.vy;
-        const yResult = resolveY(this, tileMap);
-        if (yResult.hitBlockCol !== null) {
-            // Trigger block hit — handled by GameLoop
-        }
-
+        // Clamp to level bounds
+        const maxX = tileMap.cols * TILE_SIZE - this.width;
         if (this.x < 0) { this.x = 0; this.vx = 0; }
+        if (this.x > maxX) { this.x = maxX; this.vx = 0; }
         if (this.y > GAME_HEIGHT + TILE_SIZE * 2) this.dead = true;
 
         // Animation
