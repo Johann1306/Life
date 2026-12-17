@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
 <title>SNAKE — Neon</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Exo+2:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
   :root {
     --bg: #05070f;
@@ -216,9 +216,148 @@
     .dpad { display: grid; }
     .controls-hint { display: none; }
   }
+
+  /* ================= PREMIUM ================= */
+  /* Aurore animée en fond */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: -20%;
+    z-index: -2;
+    background:
+      radial-gradient(600px 420px at 18% 22%, rgba(34,229,143,0.14), transparent 65%),
+      radial-gradient(700px 500px at 82% 18%, rgba(77,208,255,0.12), transparent 65%),
+      radial-gradient(640px 480px at 70% 85%, rgba(179,136,255,0.12), transparent 65%),
+      radial-gradient(520px 420px at 25% 80%, rgba(255,209,102,0.07), transparent 65%);
+    filter: blur(30px);
+    animation: aurora 18s ease-in-out infinite alternate;
+    pointer-events: none;
+  }
+  @keyframes aurora {
+    0%   { transform: translate(0, 0) scale(1); }
+    50%  { transform: translate(3%, -2%) scale(1.06); }
+    100% { transform: translate(-3%, 2%) scale(1.02); }
+  }
+  /* Scanlines / vignette CRT subtile */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    pointer-events: none;
+    background:
+      repeating-linear-gradient(0deg, rgba(255,255,255,0.014) 0 1px, transparent 1px 3px),
+      radial-gradient(120% 90% at 50% 45%, transparent 55%, rgba(0,0,0,0.42) 100%);
+  }
+
+  /* Cartes HUD : verre + bordure dégradée animée */
+  .stat {
+    position: relative;
+    border: 1px solid transparent;
+    background:
+      linear-gradient(rgba(13, 18, 38, 0.82), rgba(13, 18, 38, 0.82)) padding-box,
+      linear-gradient(130deg, rgba(34,229,143,0.55), rgba(255,255,255,0.06) 40%, rgba(77,208,255,0.35) 70%, rgba(179,136,255,0.5)) border-box;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.08);
+    transition: transform 0.15s, box-shadow 0.3s;
+  }
+  .stat:hover { box-shadow: 0 8px 34px rgba(34,229,143,0.18), inset 0 1px 0 rgba(255,255,255,0.1); }
+  .stat .value { transition: transform 0.15s; }
+
+  /* Barre de combo : reflet qui glisse */
+  .combo-bar { border: 1px solid rgba(255,255,255,0.07); }
+  #comboFill { position: relative; transition: width 0.12s linear; }
+  #comboFill::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent);
+    background-size: 120px 100%;
+    background-repeat: no-repeat;
+    animation: sweep 1.1s linear infinite;
+  }
+  @keyframes sweep { from { background-position: -120px 0; } to { background-position: 120vw 0; } }
+
+  /* Boutons : reflet balayé + halo coloré */
+  .play-btn { position: relative; overflow: hidden; }
+  .play-btn::after {
+    content: '';
+    position: absolute;
+    top: -20%;
+    left: -80%;
+    width: 45%;
+    height: 140%;
+    background: linear-gradient(100deg, transparent, rgba(255,255,255,0.6), transparent);
+    transform: skewX(-22deg);
+    animation: shine 3.2s ease-in-out infinite;
+    pointer-events: none;
+  }
+  @keyframes shine { 0% { left: -80%; } 55%, 100% { left: 160%; } }
+  .mode-btn { position: relative; overflow: hidden; }
+  .mode-btn::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(120px 60px at var(--mx, 50%) 50%, rgba(255,255,255,0.12), transparent 70%);
+    opacity: 0;
+    transition: opacity 0.25s;
+    pointer-events: none;
+  }
+  .mode-btn:hover::after { opacity: 1; }
+
+  /* Overlays : bordure lumineuse animée */
+  .overlay {
+    border: 1px solid rgba(34,229,143,0.22);
+    box-shadow: inset 0 0 80px rgba(34,229,143,0.05), inset 0 1px 0 rgba(255,255,255,0.07);
+  }
+  .overlay h2.title { animation: titleGlow 3s ease-in-out infinite; }
+  @keyframes titleGlow {
+    0%, 100% { filter: drop-shadow(0 0 10px var(--glow)); }
+    50% { filter: drop-shadow(0 0 26px var(--glow)); }
+  }
+
+  /* Bannières toast */
+  #toasts {
+    position: fixed;
+    top: 9vh;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    pointer-events: none;
+  }
+  .toast {
+    padding: 10px 26px;
+    border-radius: 999px;
+    font-weight: 900;
+    font-size: 0.85rem;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--tc, var(--accent));
+    background: rgba(8, 12, 26, 0.85);
+    border: 1px solid var(--tc, var(--accent));
+    box-shadow: 0 0 24px color-mix(in srgb, var(--tc, var(--accent)) 45%, transparent), inset 0 0 18px rgba(255,255,255,0.04);
+    backdrop-filter: blur(8px);
+    animation: toastIn 0.3s cubic-bezier(0.2, 1.4, 0.4, 1), toastOut 0.4s ease-in 1.8s forwards;
+    white-space: nowrap;
+  }
+  @keyframes toastIn { from { opacity: 0; transform: translateY(-18px) scale(0.85); } to { opacity: 1; transform: none; } }
+  @keyframes toastOut { to { opacity: 0; transform: translateY(-10px) scale(0.92); } }
+
+  /* Canvas : cadre halo réactif */
+  canvas { transition: box-shadow 0.4s; }
+  canvas.hot-frame {
+    box-shadow:
+      0 0 60px rgba(179,136,255,0.35),
+      0 0 140px rgba(77,208,255,0.18),
+      inset 0 0 60px rgba(0,0,0,0.5);
+  }
 </style>
 </head>
 <body>
+  <div id="toasts"></div>
   <h1>Snake</h1>
 
   <div class="hud">
@@ -325,6 +464,13 @@
   let gridTexture = null;
   let headDisp = { x: 0, y: 0 }, tailDisp = { x: 0, y: 0 }; // interpolation sous-cellulaire
   let dispDir = { x: 1, y: 0 };
+  let dispScore = 0, flashT = 0, flashColor = '#ffffff', recordToasted = false;
+  const stars = Array.from({ length: 90 }, () => ({
+    x: Math.random(), y: Math.random(),
+    r: 0.5 + Math.random() * 1.4,
+    sp: 0.004 + Math.random() * 0.018,
+    tw: Math.random() * Math.PI * 2
+  }));
 
   best = parseInt(localStorage.getItem('snake-best') || '0', 10);
   bestEl.textContent = best;
@@ -523,6 +669,9 @@
     headDisp = { x: snake[0].x + 0.5, y: snake[0].y + 0.5 };
     tailDisp = { x: snake[snake.length - 1].x + 0.5, y: snake[snake.length - 1].y + 0.5 };
     score = 0;
+    dispScore = 0;
+    flashT = 0;
+    recordToasted = false;
     tickMs = BASE_TICK;
     lastStep = performance.now();
     combo = 0;
@@ -588,11 +737,24 @@
   }
 
   function updateHud() {
-    scoreEl.textContent = score;
+    // Le score affiché compte en douceur (voir frame())
     bestEl.textContent = best;
     speedEl.textContent = level;
     comboEl.textContent = combo > 1 ? '×' + combo : '×1';
     comboStat.classList.toggle('hot', combo >= 4);
+    canvas.classList.toggle('hot-frame', combo >= 4);
+  }
+
+  // Bannière toast premium
+  const toastsEl = $('toasts');
+  function toast(text, color) {
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.style.setProperty('--tc', color || '#22e58f');
+    el.textContent = text;
+    toastsEl.appendChild(el);
+    while (toastsEl.children.length > 3) toastsEl.firstChild.remove();
+    setTimeout(() => el.remove(), 2400);
   }
 
   function updateComboBar(now) {
@@ -674,8 +836,11 @@
     });
     headPulse = 1;
     snakeGlow = 1;
+    flashT = Math.min(1, 0.45 + pts / 400);
+    flashColor = foodColor(food.type);
     bump(scoreStat);
     if (mult > 1) bump(comboStat);
+    if (mult === 4 || mult === 6 || mult === 8) toast('Combo ×' + mult, '#b388ff');
 
     if (food.type === 'star') sndStar();
     else if (food.type === 'gold') sndGold();
@@ -689,6 +854,7 @@
     if (newLevel !== level) {
       level = newLevel;
       floaters.push({ x: SIZE / 2, y: SIZE / 2 - CELL * 2, t: -0.3, text: 'NIVEAU ' + level, color: '#4dd0ff', big: true });
+      toast('Niveau ' + level, '#4dd0ff');
       sndLevel();
       Music.setBpm(118 + Math.min(level, 10) * 6);
     }
@@ -697,6 +863,12 @@
     if (score > best) {
       best = score;
       try { localStorage.setItem('snake-best', best); } catch (e) {}
+      if (!recordToasted && best > 0) {
+        recordToasted = true;
+        toast('🏆 Nouveau record', '#ffd166');
+        flashT = 1;
+        flashColor = '#ffd166';
+      }
     }
 
     // Apparitions : toujours 1 fruit normal ; or/aléatoire selon le score
@@ -714,6 +886,9 @@
   function die(head) {
     state = 'over'; Music.stop();
     sndDie();
+    flashT = 1;
+    flashColor = '#ff4d6d';
+    canvas.classList.remove('hot-frame');
     // Explosion du serpent
     for (let i = 0; i < snake.length; i += 2) {
       const s = snake[i];
@@ -796,6 +971,16 @@
     bg.addColorStop(1, '#070a16');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, SIZE, SIZE);
+
+    // Champ d'étoiles scintillant (parallaxe lente)
+    for (const s of stars) {
+      const yy = ((s.y + t * s.sp) % 1) * SIZE;
+      ctx.globalAlpha = 0.18 + 0.5 * Math.abs(Math.sin(t * 1.6 + s.tw));
+      ctx.fillStyle = s.r > 1.3 ? '#bfe9ff' : '#8fb8d8';
+      ctx.fillRect(s.x * SIZE, yy, s.r, s.r);
+    }
+    ctx.globalAlpha = 1;
+
     if (gridTexture) {
       ctx.drawImage(gridTexture, 0, 0, SIZE, SIZE);
     }
@@ -823,6 +1008,14 @@
     drawSnake(now, t);
     drawParticles();
     drawFloaters(now);
+
+    // Flash d'écran (mangé / record / mort)
+    if (flashT > 0) {
+      ctx.globalAlpha = flashT * 0.16;
+      ctx.fillStyle = flashColor;
+      ctx.fillRect(0, 0, SIZE, SIZE);
+      ctx.globalAlpha = 1;
+    }
   }
 
   function drawFoods(now, t) {
@@ -1142,6 +1335,7 @@
   let lastFrame = performance.now();
   function frame(now) {
     const dt = Math.min(50, now - lastFrame);
+    const dtf = dt / 16.7;
     lastFrame = now;
 
     if (state === 'playing') {
@@ -1203,7 +1397,6 @@
 
     // Mise à jour des effets (figés en pause)
     if (state !== 'paused') {
-      const dtf = dt / 16.7;
       for (let i = particles.length - 1; i >= 0; i--) {
         const p = particles[i];
         p.x += p.vx * dtf;
@@ -1222,6 +1415,14 @@
       }
       headPulse = Math.max(0, headPulse - 0.05 * dtf);
       snakeGlow = Math.max(0, snakeGlow - 0.03 * dtf);
+      flashT = Math.max(0, flashT - 0.06 * dtf);
+    }
+
+    // Score affiché qui compte en douceur vers la vraie valeur
+    if (dispScore !== score) {
+      dispScore += (score - dispScore) * Math.min(1, 0.12 * dtf);
+      if (Math.abs(score - dispScore) < 0.6) dispScore = score;
+      scoreEl.textContent = Math.round(dispScore);
     }
 
     draw(now);
