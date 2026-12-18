@@ -179,13 +179,13 @@ export class ControlPanel {
     const u = this.renderer.uniforms;
     const s = section('Rendu');
     s.append(
-      slider('Pixel', 1, 16, 1, 2, (v) => this.renderer.setPixelSize(v)),
-      slider('Dither', 0, 1, 0.01, 1, (v) => { u.uDither.value = v; }),
+      slider('Pixel', 1, 16, 1, 1, (v) => this.renderer.setPixelSize(v)),
+      slider('Dither', 0, 1, 0.01, 0, (v) => { u.uDither.value = v; }),
       select('Quantization', [{ label: 'off', value: 0 }, { label: '8', value: 8 }, { label: '16', value: 16 }, { label: '32', value: 32 }, { label: '64', value: 64 }], (v) => {
         u.uQuantize.value = v > 0;
         u.uLevels.value = v || 32;
       }),
-      slider('Contours Sobel', 0, 2, 0.01, 0.35, (v) => { u.uEdgeStrength.value = v; }),
+      slider('Contours Sobel', 0, 2, 0.01, 0, (v) => { u.uEdgeStrength.value = v; }),
       slider('Exposition', 0.2, 3, 0.01, 1, (v) => { u.uExposure.value = v; })
     );
     return s;

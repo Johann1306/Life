@@ -77,13 +77,14 @@ void main() {
 export class PixelRenderer {
   constructor(canvas) {
     this.canvas = canvas;
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
-    this.renderer.setPixelRatio(1);
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+    // Rendu net par défaut : pixelRatio adapté à l'écran (plafonné à 2 pour rester fluide).
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-    this.pixelSize = 2;
+    this.pixelSize = 1; // 1 = pleine résolution (look net) par défaut
     this.width = canvas.clientWidth || canvas.width || 1;
     this.height = canvas.clientHeight || canvas.height || 1;
 
@@ -94,15 +95,17 @@ export class PixelRenderer {
       colorSpace: THREE.NoColorSpace,
       depthBuffer: true,
       stencilBuffer: false,
+      // MSAA sur la cible de rendu : contours lissés même en post-process.
+      samples: 4,
     });
 
     this.uniforms = {
       uScene: { value: this.target.texture },
       uResolution: { value: new THREE.Vector2(1, 1) },
       uLevels: { value: 32 },
-      uQuantize: { value: true },
-      uEdgeStrength: { value: 0.35 },
-      uDither: { value: 1.0 },
+      uQuantize: { value: false }, // par défaut : pas de quantization (aligné sur le select "off")
+      uEdgeStrength: { value: 0 },
+      uDither: { value: 0 },
       uExposure: { value: 1.0 },
     };
 

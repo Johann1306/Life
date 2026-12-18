@@ -13,7 +13,7 @@ import { getPivot } from './avatar/rig.js';
 
 const canvas = document.getElementById('scene');
 const renderer = new PixelRenderer(canvas);
-renderer.setPixelSize(2); // pixel par défaut
+renderer.setPixelSize(1); // pleine résolution par défaut (look net)
 
 // Scène + brouillard
 const scene = new THREE.Scene();
