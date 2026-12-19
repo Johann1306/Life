@@ -236,6 +236,7 @@ function tick() {
   const dt = t - lastT;
   lastT = t;
   animator.update(t, dt); // idle (respiration + micro-tête) <-> walk
+  crowd.update(t); // P100 : idle de la foule (phase décalée par perso)
   face.update(t, dt); // P3 : clignement, regard, tête, bouche (après l'Animator)
   updateWind(t, dt); // T02 : vent partagé (avant le rendu)
   sky.update(t, dt); // T05 : dérive des nuages (vent) + billboard soleil

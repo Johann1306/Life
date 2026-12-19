@@ -85,8 +85,8 @@ export function walkPose(t) {
  * Repos : respiration du thorax (~0.25 Hz, amplitude 2%), micro-sway du
  * bassin, bras légèrement écartés et quasi fixes, tête quasi stable.
  */
-export function idlePose(t) {
-  const p = makePose();
+export function idlePose(t, out = makePose()) {
+  const p = out;
   const breath = Math.sin(t * BREATH_HZ * TAU);
   const sway = Math.sin(t * 0.35 * TAU);
 
