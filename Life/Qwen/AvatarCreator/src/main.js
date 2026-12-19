@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { PixelRenderer } from './core/renderer.js';
+import { PerfMonitor } from './core/perf-monitor.js';
 import { setupLighting } from './core/lighting.js';
 import { OrbitControlsMinimal } from './core/controls.js';
 import { ControlPanel } from './editor/ui.js';
@@ -23,8 +24,13 @@ const renderer = new PixelRenderer(canvas);
 renderer.setPixelSize(1); // pleine résolution par défaut (look net)
 
 // Scène + brouillard
+// P100 : moniteur de performance (FPS, mémoire, draw calls, scène). Togglable avec F.
+const perfMonitor = new PerfMonitor({ renderer, scene: null, options: { enabled: true } });
+window.__sceneryPerf = perfMonitor; // debug : perfMonitor.setOptions({...}), .stop(), .toggle()
+
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x1a1a2e);
+perfMonitor.setScene(scene); // P100 : stats de scène (objets, instances, lumières)
 // T06 : fog étendue (FOG_NEAR/FOG_FAR, config.js) — les montagnes (fog:false) forment l'horizon.
 scene.fog = new THREE.Fog(0x1a1a2e, FOG_NEAR, FOG_FAR);
 
@@ -234,5 +240,6 @@ function tick() {
   updateWind(t, dt); // T02 : vent partagé (avant le rendu)
   sky.update(t, dt); // T05 : dérive des nuages (vent) + billboard soleil
   renderer.render(scene, camera);
+  perfMonitor.frame(); // P100 : compte la frame + lit info.render (après rendu, avant reset)
 }
 tick();

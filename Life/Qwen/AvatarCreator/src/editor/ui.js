@@ -200,7 +200,12 @@ export class ControlPanel {
         u.uLevels.value = v || 32;
       }),
       slider('Contours Sobel', 0, 2, 0.01, 0, (v) => { u.uEdgeStrength.value = v; }),
-      slider('Exposition', 0.2, 3, 0.01, 1, (v) => { u.uExposure.value = v; })
+      slider('Exposition', 0.2, 3, 0.01, 1, (v) => { u.uExposure.value = v; }),
+      // P100 : moniteur de performance (touche F = équivalent)
+      toggle('Moniteur de perf (F)', !!window.__perfMonitor?._running, (v) => {
+        const pm = window.__perfMonitor;
+        if (pm && pm._running !== v) pm.toggle();
+      })
     );
     return s;
   }
