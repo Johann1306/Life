@@ -1,0 +1,14 @@
+{
+  "tasks": [
+    {
+      "id": "T-001",
+      "title": "",
+      "files": [],
+      "depends_on": [],
+      "status": "TODO",
+      "summary": null,
+      "plan": null,
+      "review": null
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "env": {
+    "CLAUDE_CODE_FORK_SUBAGENT": "0",
+    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "0"
+  },
+  "hooks": {
+    "SubagentStop": [
+      {
+        "matcher": "explorer",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo Explorer finished. Next: planner for the same micro-task."
+          }
+        ]
+      },
+      {
+        "matcher": "planner",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo Planner finished. Next: coder for the same micro-task."
+          }
+        ]
+      }
+    ]
+  }
+}
