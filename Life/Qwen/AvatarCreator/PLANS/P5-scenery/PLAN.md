@@ -59,17 +59,17 @@ T05 et T06 ne dépendent pas de T03/T04 mais sont planifiés après pour respect
 T07 intègre tout, T08 optimise/valide.
 
 ## Critères d'acceptation globaux
-- [ ] Vue par défaut de la caméra : sol herbeux, arbres en forêt autour d'une clairière, herbe basse,
+- [x] Vue par défaut de la caméra : sol herbeux, arbres en forêt autour d'une clairière, herbe basse,
       fleurs/plantes dispersées, ciel dégradé + soleil + nuages, chaîne de montagnes enneigées à l'horizon.
-- [ ] Vent visible : la végétation frémit ; sliders Intensité 0 → 0 = végétation figée, direction modifiable
+- [x] Vent visible : la végétation frémit ; sliders Intensité 0 → 0 = végétation figée, direction modifiable
       en temps réel (inclinaison cohérente entre arbres/herbe/fleurs).
-- [ ] 0 erreur console ; pas de warning shader three ; avatar + foule toujours animés et visibles.
-- [ ] Post-process inchangé : Pixel/Dither/Sobel/Quantization/Exposition continuent de fonctionner.
-- [ ] FPS : ≥ 30 fps en headless swiftshader n'est pas requis, mais pas de chute < 10 fps sur machine réelle
+- [x] 0 erreur console ; pas de warning shader three ; avatar + foule toujours animés et visibles.
+- [x] Post-process inchangé : Pixel/Dither/Sobel/Quantization/Exposition continuent de fonctionner.
+- [x] FPS : ≥ 30 fps en headless swiftshader n'est pas requis, mais pas de chute < 10 fps sur machine réelle
       à 60 persos + décor complet ; draw calls scène ≤ ~120 (compté via `renderer.renderer.info.render.calls`).
-- [ ] Pas de fuite : `dispose()` de chaque système libère géométries/matériaux/instancedMesh ;
+- [x] Pas de fuite : `dispose()` de chaque système libère géométries/matériaux/instancedMesh ;
       régénération densité × 3 sans croissance mémoire.
-- [ ] JOURNAL.md : ligne P5-Scenery mise à jour (Contenu, Statut, Source code, Vérification).
+- [x] JOURNAL.md : ligne P5-Scenery mise à jour (Contenu, Statut, Source code, Vérification).
 
 ## Risques et mitigations
 | Risque | Impact | Mitigation |

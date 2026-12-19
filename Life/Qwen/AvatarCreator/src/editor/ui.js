@@ -5,6 +5,8 @@ import {
   EAR_SHAPES, BEARD_SHAPES, HAIR_STYLES, OUTFIT_TOPS, OUTFIT_LEGS, OUTFIT_ACCESSORIES
 } from '../avatar/schema.js';
 import { randomSpec } from '../avatar/random.js';
+import { setWind, getWindState, setGustAuto } from '../scenery/wind.js';
+import { SCENERY_SEED } from '../scenery/config.js';
 
 // Styles injectés une seule fois dans <head>
 function injectCSS() {
@@ -28,7 +30,12 @@ function injectCSS() {
   document.head.appendChild(el);
 }
 
-// Applique fn à chaque matériau standard/physique unique de la scène
+import { FOG_NEAR, FOG_FAR } from '../scenery/config.js';
+
+// Applique fn à chaque matériau standard/physique unique de la scène.
+// T07 : les matériaux marqués `userData.locked === true` (ciel, soleil, nuages, montagnes —
+// T05/T06) sont ignorés : ils ont un look volontaire (ShaderMaterial/Lambert/fog:false) que
+// les sliders globaux Matériaux (roughness/metalness/émission) ne doivent pas altérer.
 function forEachMaterial(scene, fn) {
   const seen = new Set();
   scene.traverse((o) => {
@@ -36,19 +43,25 @@ function forEachMaterial(scene, fn) {
     for (const m of mats) {
       if (seen.has(m)) continue;
       seen.add(m);
+      if (m.userData?.locked === true) continue;
       if (m.isMeshStandardMaterial || m.isMeshPhysicalMaterial) fn(m);
     }
   });
 }
 
 export class ControlPanel {
-  constructor({ renderer, scene, camera, controls, lights, onCrowdCount, spec, onAvatarChange }) {
+  constructor({ renderer, scene, camera, controls, lights, onCrowdCount, spec, onAvatarChange, onSunDirection, scenery = null }) {
     this.renderer = renderer;
     this.scene = scene;
     this.camera = camera;
     this.controls = controls;
     this.lights = lights;
     this._onCrowdCount = onCrowdCount;
+    // P5-Scenery T05 : callback appelé quand les sliders Azimuth/Élévation clé bougent
+    // (reçoit la direction normalisée du soleil) pour synchroniser le soleil visible.
+    this._onSunDirection = onSunDirection || null;
+    // P5-Scenery T07 : { forest, groundcover, sky, mountains, wind } — null => section "Décor" vide.
+    this._scenery = scenery;
     this.state = { autoRotate: false, autoRotateSpeed: 0.004 };
 
     // P4 : spec de l'avatar éditable en direct (tous les champs).
@@ -72,7 +85,8 @@ export class ControlPanel {
       this.#lightSection(),
       this.#materialSection(),
       this.#envSection(),
-      this.#cameraSection()
+      this.#cameraSection(),
+      this.#scenerySection()
     );
     document.body.append(panel, btn);
   }
@@ -196,13 +210,15 @@ export class ControlPanel {
     const s = section('Lumière');
     // Position sphérique (rayon 12) de la lumière clé
     const placeKey = () => {
-      const az = (+key.userData._az || 45) * Math.PI / 180;
-      const el = (+key.userData._el || 50) * Math.PI / 180;
-      const r = 12;
-      key.position.set(r * Math.cos(el) * Math.sin(az), r * Math.sin(el), r * Math.cos(el) * Math.cos(az));
+      const az = (+key.userData._az || 45);
+      const el = (+key.userData._el || 50);
+      // T05 : délègue à lights.setSunDirection (même formule sphérique, r=12) qui renvoie
+      // la direction normalisée ; on la transmet au callback (soleil visible du dôme).
+      const dir = this.lights.setSunDirection ? this.lights.setSunDirection(az, el) : null;
+      if (dir && this._onSunDirection) this._onSunDirection(dir);
     };
     key.userData = { _az: 45, _el: 50 };
-    placeKey();
+    placeKey(); // comportement pré-T05 conservé : positionne la clé sur les valeurs par défaut des sliders
     s.append(
       slider('Azimuth clé', 0, 360, 1, 45, (v) => { key.userData._az = v; placeKey(); }),
       slider('Élévation clé', 0, 90, 1, 50, (v) => { key.userData._el = v; placeKey(); }),
@@ -260,7 +276,7 @@ export class ControlPanel {
         if (this.scene.fog) this.scene.fog.color.set(v);
       }),
       select('Fond', [{ label: 'uni', value: 'solid' }, { label: 'dégradé (fog)', value: 'fog' }], (v) => {
-        this.scene.fog = v === 'fog' ? new THREE.Fog(this.scene.background?.getHex?.() ?? 0x3a3226, 10, 30) : null;
+        this.scene.fog = v === 'fog' ? new THREE.Fog(this.scene.background?.getHex?.() ?? 0x3a3226, FOG_NEAR, FOG_FAR) : null;
       })
     );
     // Sélection initiale cohérente avec l'état de la scène
@@ -274,6 +290,77 @@ export class ControlPanel {
     if (!this._onCrowdCount) return;
     clearTimeout(this._crowdTimer);
     this._crowdTimer = setTimeout(() => this._onCrowdCount(n), 150);
+  }
+
+  // --- P5-Scenery T07 : section "Décor" (vent, densités, seed, ciel) --------------------
+
+  #scenerySection() {
+    const s = section('Décor', { collapsible: true });
+    const sc = this._scenery;
+    if (!sc) {
+      const note = document.createElement('div');
+      note.textContent = 'Décor non chargé (option scenery absente)';
+      s.body.append(note);
+      return s;
+    }
+    const b = s.body;
+    const wind = sc.wind || { setWind, getWindState };
+
+    // Vent : uniforms partagés (wind.js) — effet immédiat, pas de régénération.
+    b.append(slider('Vent : intensité', 0, 1, 0.01, wind.getWindState().strength, (v) => wind.setWind({ strength: v })));
+    b.append(slider('Vent : direction', 0, 360, 1, wind.getWindState().directionDeg, (v) => wind.setWind({ directionDeg: v })));
+    // Rafales : le slider fige uWindGust (mode manuel) ; le toggle rend la rafale naturelle.
+    b.append(slider('Vent : rafales', 0, 1, 0.01, getWindState().gust, (v) => { setGustAuto(false); wind.setWind({ gust: v }); }));
+    b.append(toggle('Rafales naturelles', true, (v) => {
+      setGustAuto(v);
+      if (!v) wind.setWind({ gust: getWindState().gust });
+    }));
+
+    // Densités : régénération lourde => debounce 150 ms (même pattern que #onCrowdCount).
+    b.append(slider('Densité : arbres', 0, 1, 0.05, 1, (v) => this.#debounced('forest', v)));
+    b.append(slider('Densité : herbe/fleurs', 0, 1, 0.05, 1, (v) => this.#debounced('groundcover', v)));
+    // Nuages : simple InstancedMesh.count (sky.setCloudDensity) => immédiat, pas de debounce.
+    b.append(slider('Densité : nuages', 0, 1, 0.05, 1, (v) => sc.sky?.setCloudDensity(v)));
+
+    // Seed : régénère forêt + couverture + montagnes + nuages (T08 : sky.setSeed, avant figé).
+    const seedInput = numberInput('Seed décor', sc.forest?.seed ?? SCENERY_SEED, (v) => this.#regenerateAll(v), { min: 0, step: 1 });
+    b.append(seedInput);
+    b.append(button('🎲 Décor aléatoire', () => {
+      const seed = (Math.random() * 0xffffffff) >>> 0;
+      seedInput.setValue(seed);
+      this.#regenerateAll(seed);
+    }));
+
+    // Visibilité + teinte horizon.
+    b.append(toggle('Montagnes', true, (v) => { if (sc.mountains) sc.mountains.group.visible = v; }));
+    b.append(toggle('Ciel', true, (v) => { if (sc.sky) sc.sky.group.visible = v; }));
+    b.append(colorInput('Teinte horizon', sc.sky?.colors?.horizon ?? '#f2b27a', (v) => sc.sky?.setColors({ horizon: v })));
+    return s;
+  }
+
+  // Régénération différée (150 ms) d'un système scenery : 'forest' | 'groundcover'.
+  #debounced(kind, density) {
+    const timers = (this._sceneryTimers ||= {});
+    clearTimeout(timers[kind]);
+    timers[kind] = setTimeout(() => {
+      const sys = this._scenery?.[kind];
+      if (sys) sys.regenerate(density);
+    }, 150);
+  }
+
+  // Seed global du décor : forêt, couverture végétale, montagnes (débounce 150 ms).
+  #regenerateAll(seed) {
+    const timers = (this._sceneryTimers ||= {});
+    clearTimeout(timers.seed);
+    timers.seed = setTimeout(() => {
+      const sc = this._scenery;
+      if (!sc) return;
+      const s = Math.abs(Math.floor(seed)) >>> 0;
+      if (sc.forest) { sc.forest.seed = s; sc.forest.regenerate(sc.forest.density); }
+      if (sc.groundcover) { sc.groundcover.seed = s; sc.groundcover.regenerate(sc.groundcover.density); }
+      if (sc.mountains) sc.mountains.regenerate(s);
+      if (sc.sky?.setSeed) sc.sky.setSeed(s); // T08 : replace les nuages (déterministe)
+    }, 150);
   }
 
   #cameraSection() {

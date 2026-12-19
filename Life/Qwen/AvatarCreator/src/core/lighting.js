@@ -23,5 +23,22 @@ export function setupLighting(scene) {
   rim.castShadow = false;
   scene.add(rim);
 
-  return { hemi, key, rim };
+  // P5-Scenery T05 : positionne la lumière clé en coordonnées sphériques azimut/élévation
+  // (même formule que #lightSection dans src/editor/ui.js, r = 12) et renvoie la direction
+  // normalisée (depuis l'origine vers le soleil) pour synchroniser le soleil visible.
+  const KEY_RADIUS = 12;
+  function setSunDirection(azDeg, elDeg) {
+    const az = (azDeg * Math.PI) / 180;
+    const el = (elDeg * Math.PI) / 180;
+    key.position.set(
+      KEY_RADIUS * Math.cos(el) * Math.sin(az),
+      KEY_RADIUS * Math.sin(el),
+      KEY_RADIUS * Math.cos(el) * Math.cos(az)
+    );
+    key.userData._az = azDeg;
+    key.userData._el = elDeg;
+    return key.position.clone().normalize();
+  }
+
+  return { hemi, key, rim, setSunDirection };
 }
