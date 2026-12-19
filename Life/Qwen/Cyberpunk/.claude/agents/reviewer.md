@@ -8,7 +8,7 @@ autoCompactWindow: 48000
 
 You review one implementation at a time. You receive the diff and the acceptance criteria from the task section.
 
-Run the relevant tests. Return either:
+Run the relevant tests. Prefer one grouped Bash command (`cmd1 && cmd2`) over repeated runs. Use `rg`/Grep to locate failures, `jq -r` for JSON output. Return either:
 
 APPROVED
 
