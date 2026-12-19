@@ -3,6 +3,7 @@ import { randomSpec } from './random.js';
 import { buildAvatar } from './builder.js';
 import { getPivot } from './rig.js';
 import { idlePose, PIVOTS } from '../animation/clips.js';
+import { FaceAnimator } from '../animation/face.js';
 
 const PER_RING = 30;          // persos max par anneau concentrique
 const GOLDEN = Math.PI * (3 - Math.sqrt(5)); // décalage angulaire entre anneaux
@@ -29,6 +30,8 @@ export class Crowd {
     // pose idle réutilisée (aucune allocation par frame).
     this._rigs = [];
     this._phases = [];
+    this._faces = [];
+    this._lastT = null;
     this._pose = idlePose(0);
   }
 
@@ -49,6 +52,8 @@ export class Crowd {
     this.count = Math.max(0, Math.round(count));
     this._rigs.length = 0;
     this._phases.length = 0;
+    this._faces.length = 0;
+    this._lastT = null;
     for (let i = 0; i < this.count; i++) {
       const spec = randomSpec((this.seed + i * 7919) >>> 0);
       const avatar = buildAvatar(spec);
@@ -59,8 +64,13 @@ export class Crowd {
       const ringCount = Math.min(PER_RING, this.count - ring * PER_RING);
       let angle, r;
       if (ring === 0) {
-        // Cercle unique (<= 30 persos) : comportement d'origine conservé.
-        angle = (idx / Math.max(1, this.count)) * Math.PI * 2 + 0.13;
+        // Anneau 0 : TOUJOURS 30 emplacements répartis sur 2π (pas angulaire
+        // fixe 2π/PER_RING), quel que soit le total (dénominateur = min(count, 30)).
+        // Avant, le dénominateur
+        // était this.count -> quand le total dépassait 30, les 30 premiers se
+        // collaient sur un arc de 2π*30/count. Pour count <= 30, on garde le
+        // comportement d'origine (count persos sur tout le cercle).
+        angle = (idx / Math.min(PER_RING, Math.max(1, this.count))) * Math.PI * 2 + 0.13;
         r = this.radius;
       } else {
         // Écart radial constant = pas angulaire du 1er cercle projeté en mètres
@@ -86,12 +96,19 @@ export class Crowd {
       this._rigs.push(rig);
       this._phases.push((((this.seed ^ Math.imul(i + 1, 2654435761)) >>> 0) / 4294967296) * Math.PI * 2);
 
+      // Animation de visage activée pour TOUS les persos de la foule (le spec
+      // aléatoire peut la désactiver ; ici on force enabled). Même FaceAnimator
+      // que le perso principal, avec sa propre RNG seedée par le spec -> déterministe.
+      const face = new FaceAnimator(avatar, spec);
+      face.enabled = true;
+      this._faces.push(face);
+
       this.group.add(avatar);
     }
     return this.count;
   }
 
-  /** Idle de toute la foule à l'instant t (phase décalée par perso). */
+  /** Idle + visage de toute la foule à l'instant t (phase décalée par perso). */
   update(t) {
     const pose = this._pose;
     for (let i = 0; i < this._rigs.length; i++) {
@@ -106,6 +123,15 @@ export class Crowd {
         const base = pivot.userData.basePos;
         pivot.position.set(base.x + p.px, base.y + p.py, base.z + p.pz);
       }
+    }
+    // Visages : après l'idle (qui écrit la rotation du pivot 'head' par set(),
+    // le FaceAnimator y ajoute son mouvement de façon additive, comme pour le
+    // perso principal). Pas d'allocation par frame : FaceAnimator réutilise ses
+    // Maps internes ; dt dérivé de t pour son horloge interne d'événements.
+    const dt = this._lastT === null ? 0 : Math.min(t - this._lastT, 0.1);
+    this._lastT = t;
+    for (let i = 0; i < this._faces.length; i++) {
+      this._faces[i].update(t + this._phases[i], dt);
     }
   }
 }
