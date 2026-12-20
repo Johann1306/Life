@@ -1,0 +1,1392 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Stick Fighter 2D</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,700;1,700&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    body, html {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #0a0c14; font-family: 'Inter', sans-serif; color: #f8fafc;
+    }
+    .font-arcade { font-family: 'Chakra Petch', sans-serif; }
+    canvas { display: block; width: 100%; height: 100%; }
+    .hud-skew { transform: skewX(-12deg); }
+    .hud-unskew { transform: skewX(12deg); }
+    .glow-cyan { box-shadow: 0 0 18px rgba(34, 211, 238, 0.45); }
+    .glow-orange { box-shadow: 0 0 18px rgba(251, 146, 60, 0.45); }
+    .btn-arcade {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+    }
+    .btn-arcade:hover { transform: translateY(-2px) scale(1.03); }
+    .btn-arcade:active { transform: translateY(1px) scale(0.98); }
+  </style>
+</head>
+<body class="relative w-full h-full">
+
+  <!-- Canvas Principal -->
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- HUD Supérieur (En jeu) -->
+  <div id="hud" class="pointer-events-none absolute top-0 left-0 right-0 p-3 sm:p-5 flex flex-col gap-2 opacity-0 transition-opacity duration-300">
+    <div class="w-full max-w-6xl mx-auto flex items-start justify-between gap-2 sm:gap-4">
+      
+      <!-- Joueur 1 -->
+      <div class="flex-1 flex flex-col gap-1.5">
+        <div class="flex items-center justify-between px-1">
+          <div class="flex items-center gap-2">
+            <span class="font-arcade font-bold text-sm sm:text-lg tracking-wider text-cyan-300 drop-shadow">KAI (J1)</span>
+            <div id="p1-rounds" class="flex gap-1.5"></div>
+          </div>
+          <span id="p1-hp-text" class="font-arcade text-xs sm:text-sm text-cyan-100/80">100%</span>
+        </div>
+        <div class="w-full h-5 sm:h-6 bg-slate-900/90 border-2 border-cyan-400/60 rounded-sm hud-skew overflow-hidden relative shadow-lg">
+          <div id="p1-hp-delay" class="absolute top-0 right-0 bottom-0 bg-amber-300/90 transition-all duration-300 ease-out" style="width: 100%"></div>
+          <div id="p1-hp" class="absolute top-0 right-0 bottom-0 bg-gradient-to-l from-cyan-300 via-cyan-500 to-blue-600 transition-all duration-75" style="width: 100%"></div>
+        </div>
+        <!-- Barre de Super J1 -->
+        <div class="w-3/4 h-2.5 bg-slate-950/90 border border-cyan-500/50 rounded-sm hud-skew overflow-hidden relative">
+          <div id="p1-energy" class="h-full bg-gradient-to-r from-sky-500 via-cyan-300 to-white transition-all duration-100" style="width: 0%"></div>
+        </div>
+        <div id="p1-super-ready" class="hidden font-arcade text-[10px] sm:text-xs font-bold text-cyan-300 tracking-widest animate-pulse">★ SPÉCIAL PRÊT [L]</div>
+      </div>
+
+      <!-- Timer Central -->
+      <div class="flex flex-col items-center justify-start px-2 sm:px-4 pt-1">
+        <div class="bg-slate-950/85 border-2 border-slate-500/60 rounded-lg px-3 sm:px-5 py-1 sm:py-1.5 shadow-2xl">
+          <span id="timer" class="font-arcade font-bold text-2xl sm:text-4xl text-white tracking-wider">99</span>
+        </div>
+        <span id="round-label" class="font-arcade text-[10px] sm:text-xs tracking-[0.2em] text-amber-300 mt-1 font-bold">ROUND 1</span>
+      </div>
+
+      <!-- Joueur 2 -->
+      <div class="flex-1 flex flex-col gap-1.5">
+        <div class="flex items-center justify-between px-1 flex-row-reverse">
+          <div class="flex items-center gap-2 flex-row-reverse">
+            <span id="p2-name" class="font-arcade font-bold text-sm sm:text-lg tracking-wider text-orange-300 drop-shadow">RYUJI (IA)</span>
+            <div id="p2-rounds" class="flex gap-1.5"></div>
+          </div>
+          <span id="p2-hp-text" class="font-arcade text-xs sm:text-sm text-orange-100/80">100%</span>
+        </div>
+        <div class="w-full h-5 sm:h-6 bg-slate-900/90 border-2 border-orange-400/60 rounded-sm hud-skew overflow-hidden relative shadow-lg">
+          <div id="p2-hp-delay" class="absolute top-0 left-0 bottom-0 bg-amber-300/90 transition-all duration-300 ease-out" style="width: 100%"></div>
+          <div id="p2-hp" class="absolute top-0 left-0 bottom-0 bg-gradient-to-r from-amber-300 via-orange-500 to-red-600 transition-all duration-75" style="width: 100%"></div>
+        </div>
+        <!-- Barre de Super J2 -->
+        <div class="w-3/4 ml-auto h-2.5 bg-slate-950/90 border border-orange-500/50 rounded-sm hud-skew overflow-hidden relative">
+          <div id="p2-energy" class="h-full ml-auto bg-gradient-to-l from-amber-400 via-orange-300 to-white transition-all duration-100" style="width: 0%"></div>
+        </div>
+        <div id="p2-super-ready" class="hidden text-right font-arcade text-[10px] sm:text-xs font-bold text-orange-300 tracking-widest animate-pulse">★ SPÉCIAL PRÊT [O / 3]</div>
+      </div>
+
+    </div>
+
+    <!-- Compteurs de Combo -->
+    <div class="w-full max-w-6xl mx-auto flex justify-between px-4 sm:px-8 mt-4">
+      <div id="p1-combo" class="opacity-0 transition-all duration-150 transform scale-90">
+        <div class="font-arcade italic font-bold text-3xl sm:text-5xl text-cyan-300 drop-shadow-[0_0_12px_rgba(34,211,238,0.8)]">
+          <span id="p1-combo-count">0</span> <span class="text-xl sm:text-2xl text-white">HITS</span>
+        </div>
+        <div id="p1-combo-sub" class="font-arcade text-xs sm:text-sm tracking-widest text-cyan-100 font-bold">COMBO!</div>
+      </div>
+      <div id="p2-combo" class="opacity-0 transition-all duration-150 transform scale-90 text-right">
+        <div class="font-arcade italic font-bold text-3xl sm:text-5xl text-orange-300 drop-shadow-[0_0_12px_rgba(251,146,60,0.8)]">
+          <span id="p2-combo-count">0</span> <span class="text-xl sm:text-2xl text-white">HITS</span>
+        </div>
+        <div id="p2-combo-sub" class="font-arcade text-xs sm:text-sm tracking-widest text-orange-100 font-bold">COMBO!</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Annonce Centrale (ROUND / FIGHT / KO) -->
+  <div id="announcer" class="pointer-events-none absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-200">
+    <div id="announcer-text" class="font-arcade italic font-bold text-5xl sm:text-8xl tracking-wider text-white drop-shadow-[0_6px_28px_rgba(0,0,0,0.9)] text-center px-4 transform scale-110 transition-transform duration-200">
+      FIGHT!
+    </div>
+  </div>
+
+  <!-- Menu Principal -->
+  <div id="menu-overlay" class="absolute inset-0 bg-slate-950/65 backdrop-blur-[3px] flex flex-col items-center justify-center p-4 z-20">
+    <div class="text-center mb-8">
+      <div class="font-arcade text-xs sm:text-sm tracking-[0.4em] text-cyan-300 mb-2 uppercase">Arène Crépusculaire</div>
+      <h1 class="font-arcade italic font-bold text-5xl sm:text-7xl md:text-8xl tracking-tight text-white drop-shadow-[0_0_25px_rgba(34,211,238,0.45)]">
+        STICK <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-white to-orange-400">FIGHTER</span>
+      </h1>
+      <p class="text-slate-300 text-xs sm:text-sm mt-3 max-w-md mx-auto">
+        Animation squelettique procédurale · Combos x3 · Physique dynamique · Hitstop &amp; Smear
+      </p>
+    </div>
+
+    <div class="flex flex-col sm:flex-row gap-4 w-full max-w-md justify-center">
+      <button id="btn-1p" class="btn-arcade flex-1 py-4 px-6 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-arcade font-bold text-lg tracking-wider glow-cyan border border-cyan-300/60">
+        1 JOUEUR (VS IA)
+      </button>
+      <button id="btn-2p" class="btn-arcade flex-1 py-4 px-6 rounded-xl bg-gradient-to-r from-orange-500 to-red-600 text-white font-arcade font-bold text-lg tracking-wider glow-orange border border-orange-300/60">
+        2 JOUEURS LOCAL
+      </button>
+    </div>
+
+    <div class="mt-8 bg-slate-900/80 border border-slate-700/70 rounded-xl p-4 max-w-2xl w-full grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+      <div>
+        <div class="font-arcade font-bold text-cyan-300 mb-1.5 text-sm">JOUEUR 1 (CYAN)</div>
+        <div class="text-slate-300 space-y-1">
+          <div><kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-600">Q / D</kbd> ou <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-600">A / D</kbd> : Bouger (double tap = Dash)</div>
+          <div><kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-600">Z / W</kbd> : Sauter &nbsp;|&nbsp; <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-600">S</kbd> : Garder / Accroupir</div>
+          <div><kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-600">J</kbd> : Poing (x3) &nbsp;|&nbsp; <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-600">K</kbd> : Pied (x3) &nbsp;|&nbsp; <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-600">L</kbd> : Spécial</div>
+        </div>
+      </div>
+      <div>
+        <div class="font-arcade font-bold text-orange-300 mb-1.5 text-sm">JOUEUR 2 (ORANGE)</div>
+        <div class="text-slate-300 space-y-1">
+          <div><kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-600">← / →</kbd> : Bouger (double tap = Dash)</div>
+          <div><kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-600">↑</kbd> : Sauter &nbsp;|&nbsp; <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-600">↓</kbd> : Garder / Accroupir</div>
+          <div><kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-600">Num1 / U</kbd> : Poing &nbsp;|&nbsp; <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-600">Num2 / I</kbd> : Pied &nbsp;|&nbsp; <kbd class="px-1.5 py-0.5 bg-slate-800 rounded border border-slate-600">Num3 / O</kbd> : Spécial</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Écran Fin de Match -->
+  <div id="gameover-overlay" class="hidden absolute inset-0 bg-slate-950/75 backdrop-blur-sm flex flex-col items-center justify-center p-4 z-30">
+    <div id="winner-badge" class="font-arcade text-sm tracking-[0.35em] text-amber-300 mb-2">VICTOIRE</div>
+    <h2 id="winner-title" class="font-arcade italic font-bold text-5xl sm:text-7xl text-white mb-6 drop-shadow-2xl">KAI GAGNE !</h2>
+    <div class="flex flex-wrap gap-3 justify-center">
+      <button id="btn-rematch" class="btn-arcade py-3.5 px-8 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-white font-arcade font-bold tracking-wider glow-cyan border border-cyan-300/60">
+        REVANCHE
+      </button>
+      <button id="btn-menu" class="btn-arcade py-3.5 px-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-arcade font-bold tracking-wider border border-slate-600">
+        MENU PRINCIPAL
+      </button>
+    </div>
+  </div>
+
+  <!-- Barre d'outils discrète en bas -->
+  <div class="absolute bottom-3 left-3 right-3 flex items-center justify-between pointer-events-none z-10">
+    <button id="btn-toggle-help" class="pointer-events-auto text-xs font-arcade tracking-wider bg-slate-900/75 hover:bg-slate-800 text-slate-200 px-3 py-1.5 rounded-lg border border-slate-700/80 backdrop-blur">
+      ⌨ Aide touches
+    </button>
+    <div class="flex gap-2 pointer-events-auto">
+      <button id="btn-switch-mode" class="hidden text-xs font-arcade tracking-wider bg-slate-900/75 hover:bg-slate-800 text-slate-200 px-3 py-1.5 rounded-lg border border-slate-700/80 backdrop-blur">
+        Mode: 1P
+      </button>
+      <button id="btn-back-menu" class="hidden text-xs font-arcade tracking-wider bg-slate-900/75 hover:bg-slate-800 text-slate-200 px-3 py-1.5 rounded-lg border border-slate-700/80 backdrop-blur">
+        Menu
+      </button>
+    </div>
+  </div>
+
+  <!-- Bandeau d'aide des touches -->
+  <div id="help-bar" class="hidden absolute bottom-12 left-3 right-3 max-w-3xl mx-auto bg-slate-950/90 border border-slate-700/80 rounded-xl p-3 text-[11px] sm:text-xs text-slate-200 backdrop-blur z-10">
+    <div class="flex flex-col sm:flex-row justify-between gap-2">
+      <div><span class="font-bold text-cyan-300">J1 :</span> Q/D (ou A/D) bouger · Z/W saut · S garde · J poing x3 · K pied x3 · L spécial</div>
+      <div><span class="font-bold text-orange-300">J2 :</span> ←/→ bouger · ↑ saut · ↓ garde · U/1 poing x3 · I/2 pied x3 · O/3 spécial</div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // CONFIGURATION GLOBALE & UTILITAIRES
+  // =========================================================================
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+
+  const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+
+  let W = 1280, H = 720;
+  let STAGE_WIDTH = 1200;
+  let GROUND_Y = 580;
+
+  function resize() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = W * dpr;
+    canvas.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    STAGE_WIDTH = Math.min(1300, Math.max(760, W * 0.92));
+    GROUND_Y = Math.floor(H * 0.80);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // =========================================================================
+  // POSES CLÉS (CINÉMATIQUE AVANT EN ANGLES RELATIFS)
+  // Angles en radians : 0 = droite (+x), PI/2 = bas (+y), -PI/2 = haut (-y)
+  // =========================================================================
+  const basePose = () => ({
+    hipY: -66,        // Hauteur du bassin par rapport au sol
+    hipX: 0,          // Décalage horizontal local du bassin
+    torso: -1.42,     // Inclinaison du buste (vers le haut légèrement penché avant)
+    head: 0.08,       // Angle relatif de la tête
+    lArm: 1.15,       // Épaule gauche (bras arrière)
+    lFore: -0.95,     // Coude gauche
+    rArm: 0.55,       // Épaule droite (bras avant)
+    rFore: -1.25,     // Coude droit
+    lThigh: 1.92,     // Cuisse gauche (jambe arrière)
+    lShin: 0.16,      // Genou gauche
+    rThigh: 1.18,     // Cuisse droite (jambe avant)
+    rShin: 0.25,      // Genou droit
+    squashX: 1,
+    squashY: 1
+  });
+
+  const POSES = {
+    idle1: basePose(),
+    idle2: { ...basePose(), hipY: -63, torso: -1.36, lArm: 1.25, lFore: -1.05, rArm: 0.45, rFore: -1.35 },
+
+    walk1: { ...basePose(), hipY: -65, torso: -1.32, lThigh: 2.15, lShin: 0.35, rThigh: 0.95, rShin: 0.18, lArm: 0.75, lFore: -1.1, rArm: 1.35, rFore: -1.0 },
+    walk2: { ...basePose(), hipY: -69, torso: -1.34, lThigh: 1.65, lShin: 0.25, rThigh: 1.50, rShin: 0.55, lArm: 1.15, lFore: -1.0, rArm: 0.95, rFore: -1.1 },
+    walk3: { ...basePose(), hipY: -65, torso: -1.32, lThigh: 0.95, lShin: 0.18, rThigh: 2.15, rShin: 0.35, lArm: 1.35, lFore: -1.0, rArm: 0.75, rFore: -1.1 },
+
+    dash: { ...basePose(), hipY: -60, torso: -1.02, head: -0.25, lArm: 2.35, lFore: -0.35, rArm: 2.15, rFore: -0.55, lThigh: 2.25, lShin: 0.65, rThigh: 0.85, rShin: 0.55, squashX: 1.12, squashY: 0.92 },
+    crouch: { ...basePose(), hipY: -40, torso: -1.18, lThigh: 2.25, lShin: 1.15, rThigh: 0.85, rShin: 1.05, lArm: 0.65, lFore: -1.55, rArm: 0.25, rFore: -1.75, squashX: 1.08, squashY: 0.9 },
+    block: { ...basePose(), hipY: -58, torso: -1.62, head: 0.18, lArm: -0.35, lFore: -1.65, rArm: -0.65, rFore: -1.45, lThigh: 2.05, lShin: 0.32, rThigh: 1.12, rShin: 0.35 },
+
+    jumpUp: { ...basePose(), hipY: -66, torso: -1.48, lThigh: 1.75, lShin: 0.85, rThigh: 0.95, rShin: 0.95, lArm: -0.4, lFore: -0.8, rArm: -0.9, rFore: -0.7, squashX: 0.88, squashY: 1.16 },
+    jumpFall: { ...basePose(), hipY: -64, torso: -1.36, lThigh: 2.05, lShin: 0.45, rThigh: 1.15, rShin: 0.65, lArm: 2.1, lFore: -0.4, rArm: -0.3, rFore: -0.5, squashX: 0.95, squashY: 1.06 },
+    land: { ...basePose(), hipY: -46, torso: -1.25, lThigh: 2.2, lShin: 0.95, rThigh: 0.95, rShin: 0.9, lArm: 1.4, lFore: -0.9, rArm: 0.7, rFore: -1.1, squashX: 1.18, squashY: 0.82 },
+
+    // Combo Poing 1 : Jab
+    p1_wind: { ...basePose(), hipX: -4, torso: -1.52, rArm: 1.45, rFore: -1.65, lArm: 0.95, lFore: -1.25 },
+    p1_hit:  { ...basePose(), hipX: 10, torso: -1.28, rArm: -0.08, rFore: 0.04, lArm: 1.85, lFore: -1.35, rThigh: 1.02, lThigh: 2.08 },
+
+    // Combo Poing 2 : Direct croisé
+    p2_wind: { ...basePose(), hipX: -6, torso: -1.56, lArm: 2.05, lFore: -1.35, rArm: 0.35, rFore: -1.55 },
+    p2_hit:  { ...basePose(), hipX: 14, torso: -1.18, lArm: -0.02, lFore: 0.02, rArm: 1.75, rFore: -1.45, rThigh: 0.95, lThigh: 2.18, lShin: 0.2 },
+
+    // Combo Poing 3 : Uppercut puissant
+    p3_wind: { ...basePose(), hipY: -46, torso: -1.18, rArm: 1.95, rFore: -0.95, lArm: 0.9, lFore: -1.4, lThigh: 2.1, lShin: 0.85, rThigh: 0.95, rShin: 0.85 },
+    p3_hit:  { ...basePose(), hipY: -84, hipX: 12, torso: -1.68, head: -0.25, rArm: -1.32, rFore: -0.25, lArm: 1.85, lFore: -1.0, rThigh: 1.15, rShin: 0.55, lThigh: 1.85, lShin: 0.35, squashX: 0.9, squashY: 1.15 },
+
+    // Combo Pied 1 : Low kick rapide
+    k1_wind: { ...basePose(), hipY: -62, torso: -1.58, rThigh: 0.85, rShin: 1.55, lThigh: 1.62, lShin: 0.12, rArm: 0.65, lArm: 1.4 },
+    k1_hit:  { ...basePose(), hipY: -64, hipX: 8, torso: -1.68, rThigh: 0.22, rShin: 0.06, lThigh: 1.65, lShin: 0.10, lArm: 1.85, rArm: 0.95 },
+
+    // Combo Pied 2 : High kick circulaire
+    k2_wind: { ...basePose(), hipY: -62, torso: -1.85, lThigh: 0.95, lShin: 1.65, rThigh: 1.55, rShin: 0.15, rArm: 0.5, lArm: 1.5 },
+    k2_hit:  { ...basePose(), hipY: -66, hipX: 8, torso: -2.08, lThigh: -0.28, rShin: 0.05, lShin: 0.04, rThigh: 1.58, lArm: 1.85, rArm: 0.85 },
+
+    // Combo Pied 3 : Roundhouse / Coup de pied retourné sauté
+    k3_wind: { ...basePose(), hipY: -72, torso: -1.15, rThigh: 1.4, rShin: 1.4, lThigh: 2.1, lShin: 1.0, rArm: -0.4, lArm: 1.6 },
+    k3_hit:  { ...basePose(), hipY: -86, hipX: 16, torso: -2.25, rThigh: -0.06, rShin: 0.02, lThigh: 2.35, lShin: 0.75, lArm: 2.1, rArm: -0.5, squashX: 1.12, squashY: 0.94 },
+
+    // Attaque aérienne
+    air_hit: { ...basePose(), hipY: -66, torso: -1.88, rThigh: 0.25, rShin: 0.04, lThigh: 2.05, lShin: 0.95, lArm: 1.65, rArm: -0.25 },
+
+    // Spécial (Hadoken)
+    sp_charge: { ...basePose(), hipY: -54, hipX: -8, torso: -1.52, rArm: 2.25, rFore: -0.95, lArm: 2.05, lFore: -1.15, lThigh: 2.15, lShin: 0.45, rThigh: 1.02, rShin: 0.45 },
+    sp_fire:   { ...basePose(), hipY: -60, hipX: 14, torso: -1.18, rArm: 0.02, rFore: -0.02, lArm: -0.08, lFore: 0.04, lThigh: 2.22, lShin: 0.25, rThigh: 0.92, rShin: 0.35 },
+
+    // Touché & KO
+    hit: { ...basePose(), hipX: -12, hipY: -62, torso: -1.98, head: -0.42, lArm: 2.15, lFore: -0.5, rArm: -0.55, rFore: -0.45, lThigh: 1.95, rThigh: 1.15 },
+    ko:  { ...basePose(), hipY: -12, hipX: -24, torso: -3.05, head: -0.25, lArm: -2.85, lFore: -0.2, rArm: 0.45, rFore: 0.2, lThigh: -0.05, lShin: 0.15, rThigh: 0.25, rShin: 0.25 }
+  };
+
+  // Définition des coups et fenêtres de frames (en secondes)
+  const MOVES = {
+    punch1: { name: 'JAB', dmg: 6, energy: 8, startup: 0.055, active: 0.09, recovery: 0.14, knockX: 180, knockY: -40, hitstun: 0.24, hitstop: 0.035, shake: 4, joint: 'rHand', radius: 22, next: 'punch2', cancelAt: 0.11, wind: 'p1_wind', hit: 'p1_hit', smearColor: 'rgba(255,255,255,0.75)' },
+    punch2: { name: 'CROSS', dmg: 8, energy: 10, startup: 0.075, active: 0.10, recovery: 0.16, knockX: 240, knockY: -60, hitstun: 0.28, hitstop: 0.05, shake: 6, joint: 'lHand', radius: 24, next: 'punch3', cancelAt: 0.13, wind: 'p2_wind', hit: 'p2_hit', smearColor: 'rgba(255,255,255,0.85)' },
+    punch3: { name: 'UPPERCUT', dmg: 14, energy: 14, startup: 0.11, active: 0.14, recovery: 0.26, knockX: 310, knockY: -520, hitstun: 0.48, hitstop: 0.09, shake: 12, joint: 'rHand', radius: 28, next: null, cancelAt: 0.22, wind: 'p3_wind', hit: 'p3_hit', lungeX: 190, lungeY: -220, smearColor: 'rgba(255,230,120,0.9)' },
+
+    kick1:  { name: 'LOW KICK', dmg: 7, energy: 9, startup: 0.08, active: 0.10, recovery: 0.17, knockX: 220, knockY: -50, hitstun: 0.26, hitstop: 0.045, shake: 5, joint: 'rFoot', radius: 24, next: 'kick2', cancelAt: 0.14, wind: 'k1_wind', hit: 'k1_hit', smearColor: 'rgba(255,255,255,0.75)' },
+    kick2:  { name: 'HIGH KICK', dmg: 10, energy: 11, startup: 0.10, active: 0.12, recovery: 0.19, knockX: 290, knockY: -120, hitstun: 0.32, hitstop: 0.06, shake: 7, joint: 'lFoot', radius: 26, next: 'kick3', cancelAt: 0.16, wind: 'k2_wind', hit: 'k2_hit', smearColor: 'rgba(255,255,255,0.85)' },
+    kick3:  { name: 'ROUNDHOUSE', dmg: 16, energy: 16, startup: 0.13, active: 0.16, recovery: 0.28, knockX: 520, knockY: -290, hitstun: 0.52, hitstop: 0.10, shake: 14, joint: 'rFoot', radius: 30, next: null, cancelAt: 0.25, wind: 'k3_wind', hit: 'k3_hit', lungeX: 280, lungeY: -260, smearColor: 'rgba(255,140,80,0.9)' },
+
+    airKick: { name: 'AIR KICK', dmg: 9, energy: 10, startup: 0.06, active: 0.22, recovery: 0.15, knockX: 260, knockY: -140, hitstun: 0.28, hitstop: 0.055, shake: 7, joint: 'rFoot', radius: 26, next: null, cancelAt: 0.99, wind: 'jumpUp', hit: 'air_hit', smearColor: 'rgba(255,255,255,0.8)' },
+
+    special: { name: 'HADOKEN', dmg: 22, energy: 0, cost: 50, startup: 0.22, active: 0.12, recovery: 0.28, hitstop: 0.06, shake: 10, wind: 'sp_charge', hit: 'sp_fire', isProjectile: true }
+  };
+
+  // =========================================================================
+  // EFFETS VISUELS : PARTICULES, ONDES DE CHOC, PROJECTILES, TEXTES
+  // =========================================================================
+  let particles = [];
+  let shockwaves = [];
+  let projectiles = [];
+  let floatingTexts = [];
+  let hitstopTimer = 0;
+  let screenShake = 0;
+  let flashAlpha = 0;
+  let flashColor = '#ffffff';
+
+  function spawnSpark(x, y, color, count = 14, speed = 420) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const s = speed * (0.35 + Math.random() * 0.85);
+      particles.push({
+        x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s,
+        life: 0.22 + Math.random() * 0.22, maxLife: 0.44,
+        color, size: 2.5 + Math.random() * 3.5, type: 'spark'
+      });
+    }
+  }
+
+  function spawnDust(x, y, count = 7) {
+    for (let i = 0; i < count; i++) {
+      particles.push({
+        x: x + (Math.random() - 0.5) * 30, y: y - 4,
+        vx: (Math.random() - 0.5) * 140, vy: -30 - Math.random() * 90,
+        life: 0.35 + Math.random() * 0.25, maxLife: 0.6,
+        color: 'rgba(190, 205, 225, 0.55)', size: 6 + Math.random() * 9, type: 'dust'
+      });
+    }
+  }
+
+  function spawnShockwave(x, y, color, maxRadius = 90) {
+    shockwaves.push({ x, y, r: 10, maxRadius, life: 0.28, maxLife: 0.28, color });
+  }
+
+  function spawnFloatText(x, y, text, color) {
+    floatingTexts.push({ x, y, text, color, life: 0.55, maxLife: 0.55 });
+  }
+
+  // =========================================================================
+  // CLASSE COMBATTANT (STICKMAN SQUELETTIQUE + BANDEAU DYNAMIQUE)
+  // =========================================================================
+  class Fighter {
+    constructor(id, name, x, facing, color, glowColor, isAI = false) {
+      this.id = id;
+      this.name = name;
+      this.startX = x;
+      this.x = x;
+      this.y = GROUND_Y;
+      this.vx = 0;
+      this.vy = 0;
+      this.facing = facing; // 1 = droite, -1 = gauche
+      this.color = color;
+      this.glowColor = glowColor;
+      this.isAI = isAI;
+
+      this.hp = 100;
+      this.energy = 25;
+      this.roundsWon = 0;
+      this.comboCount = 0;
+      this.comboTimer = 0;
+
+      this.state = 'idle'; // idle, walk, dash, jump, crouch, block, attack, hit, ko
+      this.stateTime = 0;
+      this.currentMove = null;
+      this.moveHasHit = false;
+      this.moveBuffered = null;
+      this.hitstun = 0;
+      this.dashTimer = 0;
+      this.dashCooldown = 0;
+      this.landTimer = 0;
+
+      // Pose interpolée courante
+      this.pose = basePose();
+      this.joints = {};
+      this.trails = []; // Smear / traînées lumineuses des membres
+
+      // Bandeau / écharpe dynamique (chaîne de segments)
+      this.scarf = Array.from({ length: 7 }, (_, i) => ({ x: x - facing * i * 9, y: GROUND_Y - 125 }));
+
+      // IA
+      this.aiTimer = 0;
+      this.aiAction = 'idle';
+      this.aiInputs = { left: false, right: false, up: false, down: false, punch: false, kick: false, special: false };
+
+      this.updateJoints();
+    }
+
+    resetForRound() {
+      this.x = this.startX;
+      this.y = GROUND_Y;
+      this.vx = 0;
+      this.vy = 0;
+      this.hp = 100;
+      this.state = 'idle';
+      this.stateTime = 0;
+      this.currentMove = null;
+      this.moveHasHit = false;
+      this.moveBuffered = null;
+      this.hitstun = 0;
+      this.comboCount = 0;
+      this.comboTimer = 0;
+      this.trails = [];
+      this.pose = basePose();
+      this.scarf = Array.from({ length: 7 }, (_, i) => ({ x: this.x - this.facing * i * 9, y: GROUND_Y - 125 }));
+      this.updateJoints();
+    }
+
+    // Calcule les coordonnées réelles de chaque articulation
+    updateJoints() {
+      const p = this.pose;
+      const f = this.facing;
+      const sx = p.squashX;
+      const sy = p.squashY;
+
+      const hip = { x: this.x + p.hipX * f, y: this.y + p.hipY * sy };
+      const torsoLen = 42 * sy;
+      const shoulder = {
+        x: hip.x + Math.cos(p.torso) * torsoLen * f * sx,
+        y: hip.y + Math.sin(p.torso) * torsoLen
+      };
+      const headAngle = p.torso + p.head;
+      const head = {
+        x: shoulder.x + Math.cos(headAngle) * 18 * f,
+        y: shoulder.y + Math.sin(headAngle) * 18
+      };
+
+      const upperArm = 26, foreArm = 25;
+      const lElbow = {
+        x: shoulder.x + Math.cos(p.lArm) * upperArm * f,
+        y: shoulder.y + Math.sin(p.lArm) * upperArm
+      };
+      const lHand = {
+        x: lElbow.x + Math.cos(p.lArm + p.lFore) * foreArm * f,
+        y: lElbow.y + Math.sin(p.lArm + p.lFore) * foreArm
+      };
+      const rElbow = {
+        x: shoulder.x + Math.cos(p.rArm) * upperArm * f,
+        y: shoulder.y + Math.sin(p.rArm) * upperArm
+      };
+      const rHand = {
+        x: rElbow.x + Math.cos(p.rArm + p.rFore) * foreArm * f,
+        y: rElbow.y + Math.sin(p.rArm + p.rFore) * foreArm
+      };
+
+      const thigh = 33, shin = 33;
+      const lKnee = {
+        x: hip.x + Math.cos(p.lThigh) * thigh * f,
+        y: hip.y + Math.sin(p.lThigh) * thigh
+      };
+      const lFoot = {
+        x: lKnee.x + Math.cos(p.lThigh + p.lShin) * shin * f,
+        y: lKnee.y + Math.sin(p.lThigh + p.lShin) * shin
+      };
+      const rKnee = {
+        x: hip.x + Math.cos(p.rThigh) * thigh * f,
+        y: hip.y + Math.sin(p.rThigh) * thigh
+      };
+      const rFoot = {
+        x: rKnee.x + Math.cos(p.rThigh + p.rShin) * shin * f,
+        y: rKnee.y + Math.sin(p.rThigh + p.rShin) * shin
+      };
+
+      this.joints = { hip, shoulder, head, lElbow, lHand, rElbow, rHand, lKnee, lFoot, rKnee, rFoot };
+    }
+
+    updateScarf(dt) {
+      const anchor = this.joints.shoulder;
+      this.scarf[0].x = anchor.x - this.facing * 4;
+      this.scarf[0].y = anchor.y - 2;
+      const segLen = 9;
+      const windX = -this.facing * 75 - this.vx * 0.25 + Math.sin(performance.now() * 0.008 + this.id) * 40;
+      const windY = 38 + Math.cos(performance.now() * 0.011 + this.id) * 28;
+
+      for (let i = 1; i < this.scarf.length; i++) {
+        const prev = this.scarf[i - 1];
+        const curr = this.scarf[i];
+        curr.x += windX * dt;
+        curr.y += windY * dt;
+        const dx = curr.x - prev.x;
+        const dy = curr.y - prev.y;
+        const dist = Math.hypot(dx, dy) || 1;
+        curr.x = prev.x + (dx / dist) * segLen;
+        curr.y = prev.y + (dy / dist) * segLen;
+      }
+    }
+
+    startMove(moveKey) {
+      const m = MOVES[moveKey];
+      if (!m) return;
+      if (m.cost && this.energy < m.cost) return;
+      if (m.cost) this.energy -= m.cost;
+
+      this.state = 'attack';
+      this.stateTime = 0;
+      this.currentMove = moveKey;
+      this.moveHasHit = false;
+      this.moveBuffered = null;
+
+      if (m.lungeX) this.vx = this.facing * m.lungeX;
+      if (m.lungeY && this.y >= GROUND_Y - 2) {
+        this.vy = m.lungeY;
+        spawnDust(this.x, GROUND_Y, 6);
+      }
+      if (m.isProjectile) {
+        flashAlpha = 0.28;
+        flashColor = this.glowColor;
+        spawnShockwave(this.joints.shoulder.x, this.joints.shoulder.y, this.glowColor, 110);
+      }
+    }
+
+    triggerDash(dir) {
+      if (this.dashCooldown > 0 || this.y < GROUND_Y - 2) return;
+      this.state = 'dash';
+      this.dashTimer = 0.19;
+      this.dashCooldown = 0.45;
+      this.vx = dir * 680;
+      spawnDust(this.x, GROUND_Y, 8);
+    }
+
+    updateAI(dt, opponent) {
+      this.aiTimer -= dt;
+      const dist = Math.abs(opponent.x - this.x);
+      this.aiInputs = { left: false, right: false, up: false, down: false, punch: false, kick: false, special: false };
+
+      if (this.aiTimer <= 0) {
+        this.aiTimer = 0.14 + Math.random() * 0.2;
+        const r = Math.random();
+        if (opponent.state === 'attack' && dist < 140 && r < 0.45) {
+          this.aiAction = 'block';
+        } else if (this.energy >= 50 && dist > 180 && r < 0.28) {
+          this.aiAction = 'special';
+        } else if (dist < 108) {
+          this.aiAction = r < 0.48 ? 'punch' : (r < 0.85 ? 'kick' : 'back');
+        } else if (dist < 240) {
+          this.aiAction = r < 0.65 ? 'approach' : (r < 0.8 ? 'jumpApproach' : 'idle');
+        } else {
+          this.aiAction = r < 0.8 ? 'approach' : 'idle';
+        }
+      }
+
+      const toRight = opponent.x > this.x;
+      if (this.aiAction === 'approach') {
+        if (toRight) this.aiInputs.right = true; else this.aiInputs.left = true;
+      } else if (this.aiAction === 'back') {
+        if (toRight) this.aiInputs.left = true; else this.aiInputs.right = true;
+      } else if (this.aiAction === 'block') {
+        this.aiInputs.down = true;
+      } else if (this.aiAction === 'jumpApproach') {
+        this.aiInputs.up = true;
+        if (toRight) this.aiInputs.right = true; else this.aiInputs.left = true;
+        this.aiAction = 'approach';
+      } else if (this.aiAction === 'punch') {
+        this.aiInputs.punch = true;
+      } else if (this.aiAction === 'kick') {
+        this.aiInputs.kick = true;
+      } else if (this.aiAction === 'special') {
+        this.aiInputs.special = true;
+        this.aiAction = 'idle';
+      }
+    }
+
+    update(dt, inputs, opponent, gameActive) {
+      this.stateTime += dt;
+      if (this.dashCooldown > 0) this.dashCooldown -= dt;
+      if (this.landTimer > 0) this.landTimer -= dt;
+      if (this.comboTimer > 0) {
+        this.comboTimer -= dt;
+        if (this.comboTimer <= 0) this.comboCount = 0;
+      }
+
+      // Effacer les traînées anciennes
+      for (let i = this.trails.length - 1; i >= 0; i--) {
+        this.trails[i].life -= dt;
+        if (this.trails[i].life <= 0) this.trails.splice(i, 1);
+      }
+
+      if (this.state === 'ko') {
+        this.vx *= 0.88;
+        this.x += this.vx * dt;
+        this.y += this.vy * dt;
+        this.vy += 1650 * dt;
+        if (this.y >= GROUND_Y) { this.y = GROUND_Y; this.vy = 0; }
+        this.blendPose(POSES.ko, Math.min(1, dt * 8));
+        this.updateJoints();
+        this.updateScarf(dt);
+        return;
+      }
+
+      if (!gameActive) {
+        this.vx = 0;
+        const t = Math.sin(performance.now() * 0.005 + this.id) * 0.5 + 0.5;
+        this.blendPose(this.lerpPoseObj(POSES.idle1, POSES.idle2, t), Math.min(1, dt * 10));
+        this.updateJoints();
+        this.updateScarf(dt);
+        return;
+      }
+
+      // Toujours faire face à l'adversaire si au sol et pas en attaque
+      if (this.y >= GROUND_Y - 2 && this.state !== 'attack' && this.state !== 'dash') {
+        this.facing = opponent.x >= this.x ? 1 : -1;
+      }
+
+      if (this.isAI) {
+        this.updateAI(dt, opponent);
+        inputs = this.aiInputs;
+      }
+
+      // État Hitstun
+      if (this.state === 'hit') {
+        this.hitstun -= dt;
+        this.vx *= 0.89;
+        if (this.hitstun <= 0 && this.y >= GROUND_Y - 2) {
+          this.state = 'idle';
+          this.stateTime = 0;
+        }
+      }
+      // État Dash
+      else if (this.state === 'dash') {
+        this.dashTimer -= dt;
+        if (this.dashTimer <= 0) {
+          this.state = 'idle';
+          this.vx *= 0.45;
+        }
+      }
+      // État Attaque
+      else if (this.state === 'attack') {
+        const m = MOVES[this.currentMove];
+        const total = m.startup + m.active + m.recovery;
+        this.vx *= 0.86;
+
+        // Buffer de combo
+        if (m.next && (inputs.punchPressed || (this.isAI && inputs.punch)) && m.next.startsWith('punch')) this.moveBuffered = m.next;
+        if (m.next && (inputs.kickPressed || (this.isAI && inputs.kick)) && m.next.startsWith('kick')) this.moveBuffered = m.next;
+
+        // Enchaînement fluide dès cancelAt
+        if (this.moveBuffered && this.stateTime >= m.cancelAt && this.moveHasHit) {
+          this.startMove(this.moveBuffered);
+        }
+        // Lancement projectile spécial
+        else if (m.isProjectile && !this.moveHasHit && this.stateTime >= m.startup) {
+          this.moveHasHit = true;
+          projectiles.push({
+            owner: this.id,
+            x: this.joints.shoulder.x + this.facing * 42,
+            y: this.joints.shoulder.y + 4,
+            vx: this.facing * 720,
+            color: this.glowColor,
+            dmg: m.dmg,
+            life: 1.9,
+            r: 22
+          });
+          spawnSpark(this.joints.shoulder.x + this.facing * 35, this.joints.shoulder.y, this.glowColor, 16, 360);
+        }
+        // Détection de coup actif (hitbox sur le membre)
+        else if (!m.isProjectile && this.stateTime >= m.startup && this.stateTime <= m.startup + m.active) {
+          const hitPos = this.joints[m.joint];
+          if (hitPos) {
+            this.trails.push({ x: hitPos.x, y: hitPos.y, color: m.smearColor, life: 0.12, maxLife: 0.12, r: m.radius * 0.65 });
+          }
+          if (!this.moveHasHit && hitPos) {
+            this.checkHit(hitPos, m, opponent);
+          }
+        }
+
+        if (this.stateTime >= total) {
+          this.state = this.y < GROUND_Y - 2 ? 'jump' : 'idle';
+          this.currentMove = null;
+          this.moveBuffered = null;
+        }
+      }
+      // États libres (Idle, Walk, Crouch, Block, Jump)
+      else {
+        const moveDir = (inputs.right ? 1 : 0) - (inputs.left ? 1 : 0);
+        const onGround = this.y >= GROUND_Y - 2;
+
+        if (inputs.specialPressed || (this.isAI && inputs.special)) {
+          this.startMove('special');
+        } else if (inputs.punchPressed || (this.isAI && inputs.punch)) {
+          this.startMove(onGround ? 'punch1' : 'airKick');
+        } else if (inputs.kickPressed || (this.isAI && inputs.kick)) {
+          this.startMove(onGround ? 'kick1' : 'airKick');
+        } else if (onGround && inputs.down) {
+          this.state = 'block';
+          this.vx = 0;
+        } else if (onGround && inputs.up) {
+          this.state = 'jump';
+          this.vy = -760;
+          this.vx = moveDir * 330;
+          spawnDust(this.x, GROUND_Y, 7);
+        } else if (onGround) {
+          if (moveDir !== 0) {
+            this.state = 'walk';
+            const forward = moveDir === this.facing;
+            this.vx = moveDir * (forward ? 310 : 230);
+          } else {
+            this.state = 'idle';
+            this.vx = 0;
+          }
+        }
+      }
+
+      // Physique & Limites de l'arène
+      this.x += this.vx * dt;
+      this.y += this.vy * dt;
+      if (this.y < GROUND_Y) {
+        this.vy += 1800 * dt;
+      } else {
+        if (this.vy > 220) {
+          this.landTimer = 0.14;
+          spawnDust(this.x, GROUND_Y, 8);
+        }
+        this.y = GROUND_Y;
+        this.vy = 0;
+        if (this.state === 'jump') this.state = 'idle';
+      }
+
+      const margin = (W - STAGE_WIDTH) * 0.5 + 32;
+      this.x = clamp(this.x, margin, W - margin);
+
+      // Séparation douce entre combattants
+      const dx = opponent.x - this.x;
+      const minSep = 54;
+      if (Math.abs(dx) < minSep && Math.abs(this.y - opponent.y) < 90) {
+        const push = (minSep - Math.abs(dx)) * 0.5;
+        if (dx >= 0) { this.x -= push; opponent.x += push; }
+        else { this.x += push; opponent.x -= push; }
+      }
+
+      // Choix de la pose cible selon l'état
+      let targetPose = POSES.idle1;
+      let blendSpeed = 16;
+
+      if (this.landTimer > 0 && this.state === 'idle') {
+        targetPose = POSES.land;
+        blendSpeed = 24;
+      } else if (this.state === 'idle') {
+        const t = Math.sin(performance.now() * 0.006 + this.id) * 0.5 + 0.5;
+        targetPose = this.lerpPoseObj(POSES.idle1, POSES.idle2, t);
+        blendSpeed = 14;
+      } else if (this.state === 'walk') {
+        const cycle = (performance.now() * 0.011) % 3;
+        if (cycle < 1) targetPose = this.lerpPoseObj(POSES.walk1, POSES.walk2, cycle);
+        else if (cycle < 2) targetPose = this.lerpPoseObj(POSES.walk2, POSES.walk3, cycle - 1);
+        else targetPose = this.lerpPoseObj(POSES.walk3, POSES.walk1, cycle - 2);
+        blendSpeed = 18;
+      } else if (this.state === 'dash') {
+        targetPose = POSES.dash;
+        blendSpeed = 26;
+      } else if (this.state === 'block') {
+        targetPose = POSES.block;
+        blendSpeed = 22;
+      } else if (this.state === 'jump') {
+        targetPose = this.vy < 0 ? POSES.jumpUp : POSES.jumpFall;
+        blendSpeed = 14;
+      } else if (this.state === 'hit') {
+        targetPose = POSES.hit;
+        blendSpeed = 28;
+      } else if (this.state === 'attack' && this.currentMove) {
+        const m = MOVES[this.currentMove];
+        if (this.stateTime < m.startup) targetPose = POSES[m.wind];
+        else if (this.stateTime < m.startup + m.active) targetPose = POSES[m.hit];
+        else targetPose = POSES.idle1;
+        blendSpeed = 28;
+      }
+
+      this.blendPose(targetPose, Math.min(1, dt * blendSpeed));
+      this.updateJoints();
+      this.updateScarf(dt);
+    }
+
+    checkHit(hitPos, move, opponent) {
+      if (opponent.state === 'ko') return;
+      const bodyX = opponent.x;
+      const bodyTop = opponent.y - 128;
+      const bodyBottom = opponent.y - 10;
+      const dx = Math.abs(hitPos.x - bodyX);
+      const hitY = hitPos.y >= bodyTop - move.radius && hitPos.y <= bodyBottom + move.radius;
+
+      if (dx < 34 + move.radius && hitY) {
+        this.moveHasHit = true;
+        const isBlocking = opponent.state === 'block';
+        const finalDmg = isBlocking ? Math.max(1, Math.round(move.dmg * 0.2)) : move.dmg;
+
+        opponent.hp = Math.max(0, opponent.hp - finalDmg);
+        this.energy = Math.min(100, this.energy + (isBlocking ? move.energy * 0.5 : move.energy));
+        opponent.energy = Math.min(100, opponent.energy + (isBlocking ? 8 : 5));
+
+        if (!isBlocking) {
+          this.comboCount++;
+          this.comboTimer = 1.65;
+          opponent.state = 'hit';
+          opponent.hitstun = move.hitstun;
+          opponent.vx = this.facing * move.knockX;
+          if (move.knockY < -100) opponent.vy = move.knockY;
+          hitstopTimer = move.hitstop;
+          screenShake = Math.max(screenShake, move.shake);
+          spawnSpark(hitPos.x, hitPos.y, '#fef08a', 14, 460);
+          spawnShockwave(hitPos.x, hitPos.y, this.glowColor, 68 + move.dmg * 3);
+          spawnFloatText(hitPos.x, hitPos.y - 24, `-${finalDmg}`, '#fef08a');
+        } else {
+          opponent.vx = this.facing * 120;
+          hitstopTimer = 0.03;
+          screenShake = Math.max(screenShake, 3);
+          spawnSpark(hitPos.x, hitPos.y, '#e2e8f0', 8, 260);
+          spawnFloatText(hitPos.x, hitPos.y - 24, 'GARDE!', '#93c5fd');
+        }
+      }
+    }
+
+    lerpPoseObj(a, b, t) {
+      const res = {};
+      for (const k in a) res[k] = lerp(a[k], b[k], t);
+      return res;
+    }
+
+    blendPose(target, t) {
+      for (const k in this.pose) {
+        if (target[k] !== undefined) this.pose[k] = lerp(this.pose[k], target[k], t);
+      }
+    }
+
+    draw(ctx) {
+      const j = this.joints;
+
+      // Ombre portée au sol
+      const distFromGround = Math.max(0, GROUND_Y - this.y);
+      const shadowScale = clamp(1 - distFromGround / 320, 0.35, 1);
+      ctx.save();
+      ctx.fillStyle = `rgba(0,0,0,${0.48 * shadowScale})`;
+      ctx.beginPath();
+      ctx.ellipse(this.x, GROUND_Y + 4, 40 * shadowScale, 9 * shadowScale, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      // Traînées de mouvement (Smear)
+      for (const tr of this.trails) {
+        const alpha = (tr.life / tr.maxLife) * 0.65;
+        ctx.save();
+        ctx.fillStyle = tr.color;
+        ctx.globalAlpha = alpha;
+        ctx.beginPath();
+        ctx.arc(tr.x, tr.y, tr.r * (tr.life / tr.maxLife + 0.3), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Bandeau / écharpe dynamique
+      ctx.save();
+      ctx.strokeStyle = this.glowColor;
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.shadowColor = this.glowColor;
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.moveTo(this.scarf[0].x, this.scarf[0].y);
+      for (let i = 1; i < this.scarf.length; i++) {
+        ctx.lineTo(this.scarf[i].x, this.scarf[i].y);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // Squelette stickman net à fort contraste
+      const drawLimb = (a, b, width, color) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = width;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      };
+
+      ctx.save();
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      // Aura spéciale
+      if (this.state === 'attack' && this.currentMove === 'special') {
+        ctx.shadowColor = this.glowColor;
+        ctx.shadowBlur = 24;
+      }
+
+      // Membres arrière (légèrement plus sombres pour la profondeur)
+      drawLimb(j.hip, j.lKnee, 10, '#1e293b');
+      drawLimb(j.lKnee, j.lFoot, 9, '#1e293b');
+      drawLimb(j.shoulder, j.lElbow, 8, '#1e293b');
+      drawLimb(j.lElbow, j.lHand, 7.5, '#1e293b');
+
+      // Torse & Tête
+      drawLimb(j.hip, j.shoulder, 12, this.color);
+      ctx.fillStyle = this.color;
+      ctx.beginPath();
+      ctx.arc(j.head.x, j.head.y, 13, 0, Math.PI * 2);
+      ctx.fill();
+      // Bandeau frontal
+      ctx.strokeStyle = this.glowColor;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(j.head.x - 11, j.head.y - 3);
+      ctx.lineTo(j.head.x + 11, j.head.y - 3);
+      ctx.stroke();
+
+      // Membres avant
+      drawLimb(j.hip, j.rKnee, 10.5, this.color);
+      drawLimb(j.rKnee, j.rFoot, 9.5, this.color);
+      drawLimb(j.shoulder, j.rElbow, 8.5, this.color);
+      drawLimb(j.rElbow, j.rHand, 8, this.color);
+
+      // Lueur de garde
+      if (this.state === 'block') {
+        ctx.strokeStyle = this.glowColor;
+        ctx.globalAlpha = 0.7;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(this.x + this.facing * 24, this.y - 78, 36, -Math.PI * 0.45, Math.PI * 0.45, this.facing < 0);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  // =========================================================================
+  // GESTION DES ENTRÉES CLAVIER (Avec Double-Tap Dash)
+  // =========================================================================
+  const keys = {};
+  const justPressed = {};
+  const lastTap = {};
+
+  window.addEventListener('keydown', (e) => {
+    const code = e.code;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) e.preventDefault();
+    if (!keys[code]) {
+      justPressed[code] = true;
+      const now = performance.now();
+      if (lastTap[code] && now - lastTap[code] < 240 && gameState === 'playing') {
+        if (code === 'KeyA' || code === 'KeyQ') p1.triggerDash(-1);
+        if (code === 'KeyD') p1.triggerDash(1);
+        if (code === 'ArrowLeft') p2.triggerDash(-1);
+        if (code === 'ArrowRight') p2.triggerDash(1);
+      }
+      lastTap[code] = now;
+    }
+    keys[code] = true;
+  });
+
+  window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+  });
+
+  function readP1() {
+    return {
+      left: keys['KeyA'] || keys['KeyQ'],
+      right: keys['KeyD'],
+      up: justPressed['KeyW'] || justPressed['KeyZ'],
+      down: keys['KeyS'],
+      punchPressed: justPressed['KeyJ'],
+      kickPressed: justPressed['KeyK'],
+      specialPressed: justPressed['KeyL']
+    };
+  }
+
+  function readP2() {
+    return {
+      left: keys['ArrowLeft'],
+      right: keys['ArrowRight'],
+      up: justPressed['ArrowUp'],
+      down: keys['ArrowDown'],
+      punchPressed: justPressed['Numpad1'] || justPressed['KeyU'],
+      kickPressed: justPressed['Numpad2'] || justPressed['KeyI'],
+      specialPressed: justPressed['Numpad3'] || justPressed['KeyO']
+    };
+  }
+
+  // =========================================================================
+  // ÉTAT DU JEU & BOUCLE DE ROUNDS
+  // =========================================================================
+  let gameState = 'menu'; // menu, intro, playing, roundOver, matchOver
+  let gameMode = '1p'; // 1p or 2p
+  let roundNum = 1;
+  let roundTimer = 99;
+  let stateCountdown = 0;
+
+  let p1 = new Fighter(1, 'KAI', W * 0.32, 1, '#f8fafc', '#22d3ee', false);
+  let p2 = new Fighter(2, 'RYUJI', W * 0.68, -1, '#fff7ed', '#fb923c', true);
+
+  const elHud = document.getElementById('hud');
+  const elMenu = document.getElementById('menu-overlay');
+  const elGameOver = document.getElementById('gameover-overlay');
+  const elAnnouncer = document.getElementById('announcer');
+  const elAnnouncerText = document.getElementById('announcer-text');
+
+  function showAnnouncer(text, color = '#ffffff') {
+    elAnnouncerText.textContent = text;
+    elAnnouncerText.style.color = color;
+    elAnnouncer.classList.remove('opacity-0');
+    elAnnouncerText.classList.remove('scale-110');
+  }
+  function hideAnnouncer() {
+    elAnnouncer.classList.add('opacity-0');
+    elAnnouncerText.classList.add('scale-110');
+  }
+
+  function startMatch(mode) {
+    gameMode = mode;
+    p1 = new Fighter(1, 'KAI', W * 0.30, 1, '#f8fafc', '#22d3ee', false);
+    p2 = new Fighter(2, mode === '1p' ? 'RYUJI (IA)' : 'RYUJI (J2)', W * 0.70, -1, '#fff7ed', '#fb923c', mode === '1p');
+    document.getElementById('p2-name').textContent = p2.name;
+    document.getElementById('btn-switch-mode').textContent = `Mode: ${mode.toUpperCase()}`;
+    roundNum = 1;
+    elMenu.classList.add('hidden');
+    elGameOver.classList.add('hidden');
+    elHud.classList.remove('opacity-0');
+    document.getElementById('btn-switch-mode').classList.remove('hidden');
+    document.getElementById('btn-back-menu').classList.remove('hidden');
+    startRound();
+  }
+
+  function startRound() {
+    p1.startX = W * 0.30;
+    p2.startX = W * 0.70;
+    p1.resetForRound();
+    p2.resetForRound();
+    projectiles = [];
+    particles = [];
+    shockwaves = [];
+    floatingTexts = [];
+    roundTimer = 99;
+    gameState = 'intro';
+    stateCountdown = 1.5;
+    document.getElementById('round-label').textContent = `ROUND ${roundNum}`;
+    showAnnouncer(`ROUND ${roundNum}`, '#fbbf24');
+    updateHUD();
+  }
+
+  function endRound(winner) {
+    gameState = 'roundOver';
+    stateCountdown = 2.0;
+    if (winner === 1) {
+      p1.roundsWon++;
+      p2.state = 'ko';
+      showAnnouncer('K.O. !', '#22d3ee');
+    } else if (winner === 2) {
+      p2.roundsWon++;
+      p1.state = 'ko';
+      showAnnouncer('K.O. !', '#fb923c');
+    } else {
+      showAnnouncer('ÉGALITÉ', '#ffffff');
+    }
+    updateHUD();
+  }
+
+  function updateHUD() {
+    document.getElementById('p1-hp').style.width = `${p1.hp}%`;
+    document.getElementById('p1-hp-delay').style.width = `${p1.hp}%`;
+    document.getElementById('p1-hp-text').textContent = `${Math.ceil(p1.hp)}%`;
+    document.getElementById('p1-energy').style.width = `${p1.energy}%`;
+    document.getElementById('p1-super-ready').classList.toggle('hidden', p1.energy < 50);
+
+    document.getElementById('p2-hp').style.width = `${p2.hp}%`;
+    document.getElementById('p2-hp-delay').style.width = `${p2.hp}%`;
+    document.getElementById('p2-hp-text').textContent = `${Math.ceil(p2.hp)}%`;
+    document.getElementById('p2-energy').style.width = `${p2.energy}%`;
+    document.getElementById('p2-super-ready').classList.toggle('hidden', p2.energy < 50);
+
+    document.getElementById('timer').textContent = String(Math.ceil(roundTimer)).padStart(2, '0');
+
+    const renderDots = (elId, won, color) => {
+      const el = document.getElementById(elId);
+      el.innerHTML = [0, 1].map(i =>
+        `<span class="w-3 h-3 rounded-full border border-white/60 ${i < won ? color : 'bg-slate-800/80'}"></span>`
+      ).join('');
+    };
+    renderDots('p1-rounds', p1.roundsWon, 'bg-cyan-400 shadow-[0_0_8px_#22d3ee]');
+    renderDots('p2-rounds', p2.roundsWon, 'bg-orange-400 shadow-[0_0_8px_#fb923c]');
+
+    const c1 = document.getElementById('p1-combo');
+    if (p1.comboCount >= 2) {
+      c1.classList.remove('opacity-0', 'scale-90');
+      document.getElementById('p1-combo-count').textContent = p1.comboCount;
+    } else c1.classList.add('opacity-0', 'scale-90');
+
+    const c2 = document.getElementById('p2-combo');
+    if (p2.comboCount >= 2) {
+      c2.classList.remove('opacity-0', 'scale-90');
+      document.getElementById('p2-combo-count').textContent = p2.comboCount;
+    } else c2.classList.add('opacity-0', 'scale-90');
+  }
+
+  // =========================================================================
+  // DESSIN DE L'ARÈNE (DOJO CRÉPUSCULAIRE)
+  // =========================================================================
+  function drawBackground() {
+    // Ciel dégradé crépusculaire
+    const sky = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+    sky.addColorStop(0, '#090d1a');
+    sky.addColorStop(0.55, '#1e1b3a');
+    sky.addColorStop(1, '#4c283e');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, GROUND_Y);
+
+    // Soleil / Lune géante minimaliste
+    const sunX = W * 0.5;
+    const sunY = GROUND_Y * 0.42;
+    const sunGrad = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 180);
+    sunGrad.addColorStop(0, 'rgba(253, 186, 116, 0.85)');
+    sunGrad.addColorStop(0.6, 'rgba(249, 115, 22, 0.35)');
+    sunGrad.addColorStop(1, 'rgba(249, 115, 22, 0)');
+    ctx.fillStyle = sunGrad;
+    ctx.beginPath();
+    ctx.arc(sunX, sunY, 180, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Montagnes / Silhouette dojo en parallaxe subtile
+    ctx.fillStyle = '#111526';
+    ctx.beginPath();
+    ctx.moveTo(0, GROUND_Y);
+    ctx.lineTo(0, GROUND_Y - 120);
+    ctx.lineTo(W * 0.2, GROUND_Y - 190);
+    ctx.lineTo(W * 0.38, GROUND_Y - 110);
+    ctx.lineTo(W * 0.62, GROUND_Y - 165);
+    ctx.lineTo(W * 0.8, GROUND_Y - 95);
+    ctx.lineTo(W, GROUND_Y - 150);
+    ctx.lineTo(W, GROUND_Y);
+    ctx.closePath();
+    ctx.fill();
+
+    // Sol réfléchissant
+    const floor = ctx.createLinearGradient(0, GROUND_Y, 0, H);
+    floor.addColorStop(0, '#1e293b');
+    floor.addColorStop(0.15, '#0f172a');
+    floor.addColorStop(1, '#020617');
+    ctx.fillStyle = floor;
+    ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+
+    // Ligne lumineuse de l'arène
+    const edgeGrad = ctx.createLinearGradient(0, 0, W, 0);
+    edgeGrad.addColorStop(0, 'rgba(34,211,238,0)');
+    edgeGrad.addColorStop(0.25, 'rgba(34,211,238,0.6)');
+    edgeGrad.addColorStop(0.5, 'rgba(255,255,255,0.85)');
+    edgeGrad.addColorStop(0.75, 'rgba(251,146,60,0.6)');
+    edgeGrad.addColorStop(1, 'rgba(251,146,60,0)');
+    ctx.strokeStyle = edgeGrad;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, GROUND_Y);
+    ctx.lineTo(W, GROUND_Y);
+    ctx.stroke();
+  }
+
+  // =========================================================================
+  // BOUCLE PRINCIPALE
+  // =========================================================================
+  let lastTime = performance.now();
+
+  function loop(now) {
+    requestAnimationFrame(loop);
+    const rawDt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+
+    if (hitstopTimer > 0) {
+      hitstopTimer -= rawDt;
+      render();
+      return;
+    }
+
+    const dt = rawDt;
+
+    if (gameState === 'intro') {
+      stateCountdown -= dt;
+      if (stateCountdown <= 0.45 && elAnnouncerText.textContent !== 'FIGHT!') {
+        showAnnouncer('FIGHT!', '#ffffff');
+      }
+      if (stateCountdown <= 0) {
+        gameState = 'playing';
+        hideAnnouncer();
+      }
+    } else if (gameState === 'playing') {
+      roundTimer -= dt;
+      if (roundTimer <= 0) {
+        roundTimer = 0;
+        if (p1.hp > p2.hp) endRound(1);
+        else if (p2.hp > p1.hp) endRound(2);
+        else endRound(0);
+      } else if (p1.hp <= 0) {
+        endRound(2);
+      } else if (p2.hp <= 0) {
+        endRound(1);
+      }
+    } else if (gameState === 'roundOver') {
+      stateCountdown -= dt;
+      if (stateCountdown <= 0) {
+        if (p1.roundsWon >= 2 || p2.roundsWon >= 2) {
+          gameState = 'matchOver';
+          hideAnnouncer();
+          elGameOver.classList.remove('hidden');
+          document.getElementById('winner-title').textContent = p1.roundsWon >= 2 ? 'KAI GAGNE !' : `${p2.name} GAGNE !`;
+          document.getElementById('winner-title').style.color = p1.roundsWon >= 2 ? '#22d3ee' : '#fb923c';
+        } else {
+          roundNum++;
+          startRound();
+        }
+      }
+    }
+
+    // Mise à jour des combattants
+    const p1In = readP1();
+    const p2In = readP2();
+    p1.update(dt, p1In, p2, gameState === 'playing');
+    p2.update(dt, p2In, p1, gameState === 'playing');
+
+    // Réinitialiser justPressed
+    for (const k in justPressed) justPressed[k] = false;
+
+    // Mise à jour des projectiles
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+      const pr = projectiles[i];
+      pr.x += pr.vx * dt;
+      pr.life -= dt;
+      const target = pr.owner === 1 ? p2 : p1;
+      const caster = pr.owner === 1 ? p1 : p2;
+
+      if (Math.abs(pr.x - target.x) < 34 + pr.r && Math.abs(pr.y - (target.y - 75)) < 68 && target.state !== 'ko') {
+        const isBlock = target.state === 'block';
+        const dmg = isBlock ? Math.round(pr.dmg * 0.25) : pr.dmg;
+        target.hp = Math.max(0, target.hp - dmg);
+        if (!isBlock) {
+          caster.comboCount++;
+          caster.comboTimer = 1.8;
+          target.state = 'hit';
+          target.hitstun = 0.45;
+          target.vx = Math.sign(pr.vx) * 420;
+          target.vy = -220;
+          hitstopTimer = 0.08;
+          screenShake = 14;
+          spawnFloatText(pr.x, pr.y - 30, `-${dmg}`, pr.color);
+        } else {
+          target.vx = Math.sign(pr.vx) * 180;
+          spawnFloatText(pr.x, pr.y - 30, 'GARDE!', '#93c5fd');
+        }
+        spawnSpark(pr.x, pr.y, pr.color, 22, 520);
+        spawnShockwave(pr.x, pr.y, pr.color, 130);
+        projectiles.splice(i, 1);
+      } else if (pr.life <= 0 || pr.x < -60 || pr.x > W + 60) {
+        projectiles.splice(i, 1);
+      }
+    }
+
+    // Particules & ondes de choc
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.x += pt.vx * dt;
+      pt.y += pt.vy * dt;
+      if (pt.type === 'spark') pt.vy += 900 * dt;
+      pt.life -= dt;
+      if (pt.life <= 0) particles.splice(i, 1);
+    }
+    for (let i = shockwaves.length - 1; i >= 0; i--) {
+      const sw = shockwaves[i];
+      sw.life -= dt;
+      sw.r = lerp(10, sw.maxRadius, 1 - sw.life / sw.maxLife);
+      if (sw.life <= 0) shockwaves.splice(i, 1);
+    }
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.y -= 55 * dt;
+      ft.life -= dt;
+      if (ft.life <= 0) floatingTexts.splice(i, 1);
+    }
+
+    screenShake *= 0.84;
+    if (screenShake < 0.2) screenShake = 0;
+    flashAlpha *= 0.86;
+
+    if (gameState !== 'menu') updateHUD();
+    render();
+  }
+
+  function render() {
+    ctx.save();
+    if (screenShake > 0) {
+      ctx.translate((Math.random() - 0.5) * screenShake * 2, (Math.random() - 0.5) * screenShake * 2);
+    }
+
+    drawBackground();
+
+    // Combattants
+    p1.draw(ctx);
+    p2.draw(ctx);
+
+    // Projectiles Hadoken
+    for (const pr of projectiles) {
+      ctx.save();
+      ctx.shadowColor = pr.color;
+      ctx.shadowBlur = 26;
+      const g = ctx.createRadialGradient(pr.x, pr.y, 4, pr.x, pr.y, pr.r * 1.4);
+      g.addColorStop(0, '#ffffff');
+      g.addColorStop(0.5, pr.color);
+      g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(pr.x, pr.y, pr.r * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Ondes de choc
+    for (const sw of shockwaves) {
+      ctx.save();
+      ctx.strokeStyle = sw.color;
+      ctx.globalAlpha = (sw.life / sw.maxLife) * 0.8;
+      ctx.lineWidth = 5 * (sw.life / sw.maxLife);
+      ctx.beginPath();
+      ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Particules
+    for (const pt of particles) {
+      ctx.save();
+      ctx.globalAlpha = clamp(pt.life / pt.maxLife, 0, 1);
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Textes flottants
+    for (const ft of floatingTexts) {
+      ctx.save();
+      ctx.globalAlpha = clamp(ft.life / ft.maxLife, 0, 1);
+      ctx.font = 'bold 20px "Chakra Petch", sans-serif';
+      ctx.fillStyle = ft.color;
+      ctx.textAlign = 'center';
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    }
+
+    // Flash dramatique
+    if (flashAlpha > 0.01) {
+      ctx.fillStyle = flashColor;
+      ctx.globalAlpha = flashAlpha;
+      ctx.fillRect(-20, -20, W + 40, H + 40);
+    }
+
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // ÉVÉNEMENTS INTERFACE
+  // =========================================================================
+  document.getElementById('btn-1p').addEventListener('click', () => startMatch('1p'));
+  document.getElementById('btn-2p').addEventListener('click', () => startMatch('2p'));
+  document.getElementById('btn-rematch').addEventListener('click', () => startMatch(gameMode));
+  document.getElementById('btn-menu').addEventListener('click', () => {
+    gameState = 'menu';
+    elGameOver.classList.add('hidden');
+    elHud.classList.add('opacity-0');
+    elMenu.classList.remove('hidden');
+    document.getElementById('btn-switch-mode').classList.add('hidden');
+    document.getElementById('btn-back-menu').classList.add('hidden');
+  });
+  document.getElementById('btn-back-menu').addEventListener('click', () => {
+    document.getElementById('btn-menu').click();
+  });
+  document.getElementById('btn-switch-mode').addEventListener('click', () => {
+    startMatch(gameMode === '1p' ? '2p' : '1p');
+  });
+  document.getElementById('btn-toggle-help').addEventListener('click', () => {
+    document.getElementById('help-bar').classList.toggle('hidden');
+  });
+
+  window.onload = () => {
+    resize();
+    requestAnimationFrame(loop);
+  };
+})();
+</script>
+</body>
+</html>
