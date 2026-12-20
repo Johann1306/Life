@@ -85,10 +85,47 @@ code de la Phase 1 ; ne les changer ici qu'après avoir changé le code.
   `update()` ou premier `setState()`. `reset()` revient à `initial` en passant par une
   transition normale (exit puis enter).
 
+## src/animation/Skeleton.ts
+- `type Skeleton = Record<JointId, Vec2>` — pose du squelette, relatif au hip (0,0), y-down
+  (tête vers y négatif, pieds vers y positif). 1 unité ≈ 1 unité logique ; `scale` (px/unité)
+  est porté par le style, jamais par les joints.
+- `interface/type SkeletonStyle` : `{ core, glow, lineWidth, scale, origin: Vec2, glowBlur? }` —
+  style de rendu (couleurs néon, épaisseur, échelle px/unité, origine écran).
+- `defaultSkeleton(): Skeleton` — copie fraîche de `SKELETON.defaultPose` (ne jamais exposer
+  l'objet config directement, sinon mutation partagée).
+- `drawSkeleton(ctx, joints, style): void` — os en lignes + tête en cercle, glow 2 passes
+  (`lighter` halo puis `source-over` core), `save/restore` garanti. `JointId` est défini dans
+  GameConfig (16 ids : head, neck, spine, hip, shoulderL/R, elbowL/R, handL/R, hipL/R,
+  kneeL/R, footL/R) ; `SKELETON.jointIds` est la liste canonique.
+
+## src/animation/Pose.ts
+- `type Pose` = alias de `Skeleton` (`Record<JointId, Vec2>`, repère hip (0,0), y négatif vers le haut).
+- `idlePose(): Pose` — copie fraîche de la pose idle par défaut.
+- `armRaisedPose(): Pose` — idle avec bras levés (coudes/hands).
+- `clonePose(pose: Pose): Pose` — copie profonde fraîche (jamais d'objet partagé).
+
+## src/animation/Clip.ts
+- `type Easing = (t: number) => number` — les easings concrets vivent dans `src/core/Math.ts` (easeInQuad, easeOutQuad, easeInOutQuad, easeInCubic, easeOutCubic, easeInOutCubic, easeOutBack, easeOutExpo).
+- `type Keyframe = { time: number; pose: Pose; easing: Easing }` — `time` normalisé 0..1, keyframes triées par time croissant, première à 0, dernière à 1.
+- `type Clip = { keyframes: readonly Keyframe[] }`.
+- `sampleClip(clip, t, out?): Pose` — clamp t dans [0,1], easing du keyframe **gauche** appliqué au segment, lerp par joint ; `out` fourni → écrit en place (identité conservée) ; clip vide → throw ; ne mute jamais les poses des keyframes.
+- Le clip est en 0..1 : la conversion secondes → t (`elapsed / duration`) revient à l'appelant (Animator, T-009).
+
+## src/animation/Animator.ts
+- `class Animator` — pilote un clip en temps réel. `constructor(initial?: Pose)` (défaut `idlePose()`).
+- `play(clip: Clip, durationSec: number, loop: boolean, speed: number): void` — démarre un blend de `ANIMATION.defaultBlendFrames` frames depuis la pose affichée (clone unique au moment de l'appel). Throw (Error, message français) si `speed <= 0` ou `durationSec <= 0`.
+- `playBlend(clip, durationSec, loop, speed, frames: number): void` — N frames explicites (ex. `ANIMATION.transitionToAttack` = 3, `transitionToIdle` = 8) ; `frames <= 0` → pose instantanée.
+- `update(dt: number): void` — avance de `dt * TIMING.fixedStepHz` frames ; `t = frames * speed / (durationSec * 60)` ; loop → wrap, sinon clamp à 1 + `finished` ; respiration procédurale sin (head/neck/shoulderL/shoulderR) ; aucune allocation par frame.
+- `currentPose(): Pose` — buffer interne **stable** (même identité entre updates) ; ne jamais le stocker long terme sans `clonePose`.
+- Getters `isPlaying`, `finished` — pour la future FSM (T-010).
+- Tunables dans `GameConfig.ANIMATION` : `transitionToAttack: 3`, `transitionToIdle: 8`, `defaultBlendFrames: 3`, `breathAmplitude: 0.02`, `breathPeriodHz: 0.4`.
+
 ## src/config/GameConfig.ts
 Sections `as const` (lecture seule) : `RESOLUTION`, `TIMING` (dont `fixedDt`), `PHYSICS`,
 `FIGHTER`, `DEFAULT_MOVE_TIMING` / `HEAVY_MOVE_TIMING` / `LIGHT_MOVE_TIMING`, `DAMAGE`,
-`KNOCKBACK`, `STATE_TIMING`, `HITBOX`, `PARTICLES`, `ROUND`, `AUDIO`, `RENDER`, `UI`.
+`KNOCKBACK`, `STATE_TIMING`, `HITBOX`, `PARTICLES`, `ROUND`, `AUDIO`, `RENDER`, `UI`,
+`SKELETON` (jointIds, headRadius, shoulderWidth, hipWidth, totalHeight, defaultPose),
+`ANIMATION` (transitionToAttack, transitionToIdle, defaultBlendFrames, breathAmplitude, breathPeriodHz).
 Ajouter une constante = l'ajouter à la bonne section, jamais dans un autre fichier.
 
 ## src/config/Colors.ts

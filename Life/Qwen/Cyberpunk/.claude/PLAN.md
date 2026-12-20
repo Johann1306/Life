@@ -93,8 +93,9 @@ endroit.)
 | Phase | Tâches | État |
 |---|---|---|
 | 1 — Fondations | T-001 à T-004 | **DONE** (validé navigateur headless, 2026-12-20) |
-| 2 — Input et état | T-005, T-006 | TODO |
-| 3 à 10 | T-007 à T-026 | TODO |
+| 2 — Input et état | T-005, T-006 | **DONE** (validé 2026-12-20) |
+| 3 — Squelette et animation | T-007, T-008, T-009 | **DONE** (validé 2026-12-20) |
+| 4 à 10 | T-010 à T-026 | TODO |
 
 ## Micro-tâches
 
@@ -162,26 +163,26 @@ endroit.)
 #### T-007 — Squelette stickman
 - **Fichier(s) cible(s)** : `src/animation/Skeleton.ts`
 - **Dépendances** : T-002, T-003
-- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
-- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Résumé de l'existant** : src/core/Math.ts (Vec2), GameConfig/Colors ; aucun code d'animation existant ; TitleScene seul écran.
+- **Plan d'implémentation** : JointId (16 joints) défini dans GameConfig + section SKELETON (jointIds, proportions, defaultPose) ; Skeleton.ts exporte Skeleton, SkeletonStyle, defaultSkeleton(), drawSkeleton() (glow 2 passes lighter/source-over) ; démo dans TitleScene (scale 120, origin 200/500) ; tests/skeleton.unit.mjs.
 - **Critères d'acceptation** : ~15 joints définis (head, neck, spine, hip, shoulders L/R, elbows L/R, hands L/R, hips L/R, knees L/R, feet L/R). Pose idle debout par défaut (~1.8 unités de haut, largeur d'épaules ~0.5). Fonction `draw(ctx, joints, style)` rendant les os en lignes et la tête en cercle, avec glow néon. Un stickman debout est visible à l'écran.
-- **Statut** : TODO
+- **Statut** : DONE
 
 #### T-008 — Système de poses et clips
 - **Fichier(s) cible(s)** : `src/animation/Pose.ts`, `src/animation/Clip.ts`
 - **Dépendances** : T-007
-- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
-- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Résumé de l'existant** : Vec2 + easings (8 fonctions) dans src/core/Math.ts ; JointId/SKELETON/defaultPose dans GameConfig ; Skeleton.ts (T-007) ; pattern de test .mjs sans framework.
+- **Plan d'implémentation** : Pose.ts = alias `Pose` de Skeleton + fabriques idlePose/armRaisedPose/clonePose (copies fraîches) ; Clip.ts = Easing, Keyframe {time,pose,easing}, Clip, sampleClip(clip,t,out?) (clamp [0,1], easing du keyframe gauche, lerp par joint, out en place) ; Clip reste en 0..1, la conversion secondes revient à l'Animator (T-009) ; tests/pose-clip.unit.mjs + script test:poseclip.
 - **Critères d'acceptation** : Pose = Record<JointId, Vec2> relatif au hip. Clip = liste de keyframes `{time (0..1), pose, easing}`. Interpolation automatique avec easing. Type-safe sur les noms de joints. Peut interpoler idle → bras levé en 0.2 s.
-- **Statut** : TODO
+- **Statut** : DONE (revue APPROVED, nits non bloquants : tunables bras levé → GameConfig, casts `as Keyframe`, pas de helper secondes→t)
 
 #### T-009 — Animator
 - **Fichier(s) cible(s)** : `src/animation/Animator.ts`
 - **Dépendances** : T-008
-- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
-- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Résumé de l'existant** : sampleClip(clip,t,out?) (T-008) ; easings + TIMING.fixedStepHz (GameConfig) ; aucun Animator ni section ANIMATION n'existait ; Clip sans durée → conversion secondes→t à charge de l'Animator.
+- **Plan d'implémentation** : classe Animator (buffer courant stable, pas d'alloc par frame) ; play(clip, durationSec, loop, speed) → playBlend(..., ANIMATION.defaultBlendFrames) ; t = frames*speed/(durationSec*60), wrap si loop sinon clamp + finished ; blend N frames avec w = easeInOutQuad(frames_blend/N), blendFrom cloné une fois au play ; respiration procédurale sin sur head/neck/shoulderL/shoulderR ; tunables GameConfig.ANIMATION (transitionToAttack 3, transitionToIdle 8, defaultBlendFrames 3, breathAmplitude 0.02, breathPeriodHz 0.4) ; throws français sur speed/duration <= 0 ; tests/animator.unit.mjs + script test:animator.
 - **Critères d'acceptation** : API `play(clip, loop, speed)`, `update(dt)`, `currentPose()`. Blend entre deux clips sur N frames. Boucle idle qui « respire ». Transition propre vers pose d'attaque en 3 frames, retour en 8 frames.
-- **Statut** : TODO
+- **Statut** : DONE (revue APPROVED, nits non bloquants : tSec cumule indéfiniment, update avant play non documenté, respiration testée partiellement, atomicité des throws non assertée)
 
 ### Phase 4 — Fighter et rendu
 

@@ -4,6 +4,7 @@
  * définies ici, en lecture seule (`as const`). Aucun autre module ne doit
  * définir de constante magique.
  */
+import type { Vec2 } from '../core/Math';
 
 /** Résolution logique du canvas (indépendante de l'échelle d'affichage). */
 export const RESOLUTION = {
@@ -124,6 +125,20 @@ export const STATE_TIMING = {
   rushInvuln: 6,
 } as const;
 
+/** Transitions et procédural de l'Animator (frames à 60 Hz). */
+export const ANIMATION = {
+  /** Frames de blend d'une transition vers une attaque. */
+  transitionToAttack: 3,
+  /** Frames de blend d'un retour vers l'idle. */
+  transitionToIdle: 8,
+  /** Frames de blend par défaut (play()). */
+  defaultBlendFrames: 3,
+  /** Amplitude de la respiration procédurale (unités logiques, sur y). */
+  breathAmplitude: 0.02,
+  /** Fréquence de la respiration procédurale en Hz (période = 1 / hz). */
+  breathPeriodHz: 0.4,
+} as const;
+
 /** Tailles et positions des zones de détection (px, relatives au hip). */
 export const HITBOX = {
   /** Largeur de la hurtbox du corps. */
@@ -195,4 +210,54 @@ export const RENDER = {
 /** Écran-titre. */
 export const UI = {
   titleText: 'Cyberpunk Stickman Fighters',
+} as const;
+/**
+ * Identifiant d'une articulation du squelette du stickman (T-007).
+ * Défini ici pour éviter tout import circulaire : Skeleton.ts importe ce type.
+ */
+export type JointId =
+  | 'head' | 'neck' | 'spine' | 'hip'
+  | 'shoulderL' | 'shoulderR'
+  | 'elbowL' | 'elbowR' | 'handL' | 'handR'
+  | 'hipL' | 'hipR' | 'kneeL' | 'kneeR' | 'footL' | 'footR';
+
+/**
+ * Squelette du stickman : proportions et pose par défaut (T-007).
+ * Unités logiques : y négatif = vers le haut, l'origine (hip) est au centre.
+ */
+export const SKELETON = {
+  /** Ordre canonique des articulations (tuple immuable). */
+  jointIds: [
+    'head', 'neck', 'spine', 'hip',
+    'shoulderL', 'shoulderR',
+    'elbowL', 'elbowR', 'handL', 'handR',
+    'hipL', 'hipR', 'kneeL', 'kneeR', 'footL', 'footR',
+  ] as const,
+  /** Rayon de la tête (unités logiques). */
+  headRadius: 0.13,
+  /** Largeur d'épaules (distance épaule gauche → épaule droite). */
+  shoulderWidth: 0.5,
+  /** Largeur de bassin (distance hanche gauche → hanche droite). */
+  hipWidth: 0.28,
+  /** Hauteur totale du debout (pieds → sommet de la tête). */
+  totalHeight: 1.8,
+  /** Pose par défaut : debout idle, symétrique, bras légèrement écartés, genoux fléchis. */
+  defaultPose: {
+    head: { x: 0, y: -1.18 },
+    neck: { x: 0, y: -0.95 },
+    spine: { x: 0, y: -0.5 },
+    hip: { x: 0, y: 0 },
+    shoulderL: { x: -0.25, y: -0.9 },
+    shoulderR: { x: 0.25, y: -0.9 },
+    elbowL: { x: -0.3, y: -0.55 },
+    elbowR: { x: 0.3, y: -0.55 },
+    handL: { x: -0.32, y: -0.15 },
+    handR: { x: 0.32, y: -0.15 },
+    hipL: { x: -0.14, y: 0 },
+    hipR: { x: 0.14, y: 0 },
+    kneeL: { x: -0.16, y: 0.25 },
+    kneeR: { x: 0.16, y: 0.25 },
+    footL: { x: -0.18, y: 0.5 },
+    footR: { x: 0.18, y: 0.5 },
+  } satisfies Record<JointId, Vec2>,
 } as const;

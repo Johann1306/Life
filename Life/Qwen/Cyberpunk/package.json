@@ -11,7 +11,10 @@
     "test:input": "node tests/input.unit.mjs",
     "test:statemachine": "node tests/statemachine.unit.mjs",
     "test:e2e": "node tests/e2e.mjs",
-    "test": "npm run test:math && npm run test:input && npm run test:statemachine && npm run test:e2e"
+    "test": "npm run test:math && npm run test:input && npm run test:statemachine && npm run test:skeleton && npm run test:poseclip && npm run test:animator && npm run test:e2e",
+    "test:skeleton": "node tests/skeleton.unit.mjs",
+    "test:poseclip": "node tests/pose-clip.unit.mjs",
+    "test:animator": "node tests/animator.unit.mjs"
   },
   "devDependencies": {
     "puppeteer-core": "^26.3.0",
