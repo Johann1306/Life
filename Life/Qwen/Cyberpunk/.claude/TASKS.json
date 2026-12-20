@@ -2,11 +2,63 @@
   "tasks": [
     {
       "id": "T-001",
-      "title": "",
-      "files": [],
+      "title": "Setup projet",
+      "files": [
+        "package.json",
+        "tsconfig.json",
+        "vite.config.ts",
+        "index.html",
+        "src/main.ts",
+        "src/style.css"
+      ],
       "depends_on": [],
-      "status": "TODO",
-      "summary": null,
+      "status": "DONE",
+      "summary": "Projet Vite+TS strict créé à la racine du repo ; canvas 1280x720 centré avec titre néon ; scripts dev/build/preview.",
+      "plan": null,
+      "review": null
+    },
+    {
+      "id": "T-002",
+      "title": "Utilitaires mathématiques",
+      "files": [
+        "src/core/Math.ts"
+      ],
+      "depends_on": [],
+      "status": "DONE",
+      "summary": "Vec2 immuable + vec2/addVec2/subVec2/scaleVec2(out), clamp, lerp, easings Quad/Cubic/OutBack/OutExpo, rand, randRange, approach, distance ; JSDoc, zéro dépendance. Validé par tests/math.unit.mjs.",
+      "plan": null,
+      "review": null
+    },
+    {
+      "id": "T-003",
+      "title": "Configuration centralisée",
+      "files": [
+        "src/config/GameConfig.ts",
+        "src/config/Colors.ts"
+      ],
+      "depends_on": [
+        "T-001"
+      ],
+      "status": "DONE",
+      "summary": "Constantes tunables as const (RESOLUTION, TIMING, PHYSICS, MOVE, DAMAGE, KNOCKBACK, HITBOX, PARTICLES, ROUND, AUDIO, RENDER, UI) + palette cyberpunk P1/P2 ; main.ts refactorisé.",
+      "plan": null,
+      "review": null
+    },
+    {
+      "id": "T-004",
+      "title": "Boucle de jeu à pas fixe",
+      "files": [
+        "src/core/Loop.ts",
+        "src/core/Game.ts",
+        "src/scenes/Scene.ts",
+        "src/scenes/TitleScene.ts"
+      ],
+      "depends_on": [
+        "T-001",
+        "T-002"
+      ],
+      "status": "DONE",
+      "summary": "Loop accumulateur 60 Hz (clamp 5 steps, FPS glissant sans allocation), Game orchestrateur avec setScene, interface Scene, titre déplacé dans TitleScene.",
       "plan": null,
       "review": null
     }

@@ -1,14 +1,343 @@
-# PLAN - [Nom du projet]
+# PLAN — Cyberpunk Stickman Fighters
 
-## Contexte global (<= 1000 tokens)
-[But du projet, stack, contraintes majeures. Ce bloc est le seul que le Coder peut voir s'il a besoin de contexte global.]
+## Contexte global (≤ 1000 tokens)
 
-## Micro-taches
+**Jeu** : jeu de combat 2D de type Mortal Kombat / Street Fighter avec des stickmen
+(bonhommes en bâton) dans un univers cyberpunk. Ultra dynamique, explosif, intense, fun,
+spectaculaire. Le poids doit être mis sur : animation fluide des combattants, coups,
+effets de lumière, effets spéciaux (visuels et sonores), ambiance de la zone de combat.
 
-### T-001 - [Titre court]
-- **Fichier(s) cible(s)** :
-- **Dependances** :
-- **Resume de l'existant** :
-- **Plan d'implementation** :
-- **Criteres d'acceptation** :
+**Stack** : HTML, TypeScript, CSS. Rendu sur Canvas 2D. Build via Vite.
+Aucune dépendance runtime externe (performance temps réel critique).
+
+**Modes** : solo (vs IA) et 2 joueurs en local sur un seul clavier.
+
+**Combattants** : deux stickmen néon, un rouge-magenta et un cyan-jaune, même squelette,
+palettes et styles visuels distincts.
+
+**Contrôles par joueur** : déplacement, saut, crouch, 4 attaques (poing haut, poing bas,
+pied haut, pied bas), 2 défenses (haute, basse), 1 spécial, 1 rush.
+
+**Combos** : chaque attaque de base a une chaîne de 3 coups. La finalisation (3e coup) a
+2 variantes, choisies par direction (forward = variante A agressive, back = variante B
+défensive/reset). Soit 4 chaînes × 4 moves (2 base + 2 variantes finales) = 16 moves
+d'attaque, plus 1 spécial et 1 rush = 18 moves au total.
+
+**Résolution logique** : 1280×720, mise à l'échelle CSS pour remplir la fenêtre.
+
+**Boucle** : physique à pas fixe 60 Hz (accumulateur), rendu sur requestAnimationFrame.
+
+**Arborescence cible** :
+src/
+core/ Loop, Game, Math, Input, StateMachine
+entities/ Fighter, Stickman, Projectile
+combat/ Move, MoveSet, Hitbox, CombatSystem, Combo
+animation/ Skeleton, Pose, Clip, Animator
+effects/ ParticleSystem, ScreenShake, Flash, NeonGlow
+audio/ AudioManager
+scenes/ Scene, MenuScene, FightScene, ResultScene, Arena
+ui/ HUD, InputMap
+ai/ AIController
+config/ GameConfig, Colors
+
+
+**Contraintes de dev** : exécution strictement séquentielle (aucun sous-agent en
+parallèle). Chaque tâche = une fenêtre de contexte neuve. Pipeline
+Explorer → Planner → Coder → Reviewer pour chaque tâche. Mettre à jour
+`.claude/TASKS.json` après chaque tâche.
+
+## Décisions d'architecture clés
+
+1. **Canvas 2D pur**, pas de DOM pour le combat, pas de framework réactif.
+   Raison : 60 fps garantis avec particules + glow + screen shake, pas de GC spike.
+2. **Animation squelettique** — chaque stickman a ~15 joints (head, neck, spine, hip,
+   shoulders L/R, elbows L/R, hands L/R, hips L/R, knees L/R, feet L/R). Poses =
+   snapshots de positions 2D relatives au hip. Animation = interpolation entre poses
+   avec easing.
+3. **Hitbox/hurtbox AABB** — rectangles alignés axes, suffisant pour des stickmen.
+   Hurtbox segmentée en 3 zones : head (haute), torso (haute), legs (basse). Une
+   attaque `level: high` touche head + torso ; une attaque `level: low` touche legs.
+4. **Machine à états par combattant** — IDLE, WALK, CROUCH, JUMP, ATTACK, HITSTUN,
+   BLOCKSTUN, RUSH, KO. Les attaques portent leurs propres sous-états
+   startup / active / recovery.
+5. **Système de combo par cancel windows** — chaque move a une fenêtre de cancel
+   (startup + active + une partie du recovery) durant laquelle le coup suivant de la
+   chaîne peut être entré. Choix de variante finale par direction (forward = A,
+   back = B).
+6. **Défense** — deux boutons dédiés (block_high, block_low). La résolution compare le
+   niveau du bloc avec le niveau de l'attaque. Bon niveau = blockstun + chip 20 %.
+   Mauvais niveau = dégâts pleins.
+7. **Fixed timestep 60 Hz** — physique déterministe, indépendante du rendu.
+8. **Glow néon** via `ctx.shadowBlur` + `globalCompositeOperation = 'lighter'`,
+   double passe (halo + core). Pas de post-processing coûteux.
+9. **Audio** via Web Audio API. SFX courts en `public/audio/` (ou procéduraux si
+   possible). BGM : un thème menu, un thème combat.
+10. **Collision entre combattants** — les deux fighters ne se traversent pas
+    (push-out horizontal simple). Pas de collision verticale entre eux.
+
+## Contrôles par défaut
+
+- **P1** : A/D déplacement, W saut, S crouch, F poing haut, G poing bas,
+  R pied haut, T pied bas, V block haut, B block bas, Espace spécial, Shift rush.
+- **P2** : ←/→ déplacement, ↑ saut, ↓ crouch, Pavé 1 poing haut, Pavé 2 poing bas,
+  Pavé 3 pied haut, Pavé 4 pied bas, Pavé 5 block haut, Pavé 6 block bas,
+  Pavé 0 spécial, Pavé Entrée rush.
+
+(Ces mappings sont centralisés dans `InputMap.ts` pour être modifiables en un seul
+endroit.)
+
+---
+
+## État de la progression
+
+| Phase | Tâches | État |
+|---|---|---|
+| 1 — Fondations | T-001 à T-004 | **DONE** (validé navigateur headless, 2026-12-20) |
+| 2 — Input et état | T-005, T-006 | TODO |
+| 3 à 10 | T-007 à T-026 | TODO |
+
+## Micro-tâches
+
+### Phase 1 — Fondations
+
+#### T-001 — Setup projet
+- **Fichier(s) cible(s)** : `package.json`, `tsconfig.json`, `vite.config.ts`, `index.html`, `src/main.ts`
+- **Dépendances** : aucune
+- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
+- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Critères d'acceptation** : `npm run dev` lance le serveur ; la page affiche un canvas 1280×720 centré avec le titre « Cyberpunk Stickman Fighters » ; aucune erreur console ; TS strict activé.
+- **Résumé réel** : Setup Vite + TS strict (noUncheckedIndexedAccess, exactOptionalPropertyTypes), canvas #game 1280x720, favicon SVG inline, scripts dev/build/preview/test, e2e puppeteer-core (tests/e2e.mjs). Validé 2026-12-20 : 0 erreur console, 59.9 fps.
+- **Statut** : DONE
+
+#### T-002 — Utilitaires mathématiques
+- **Fichier(s) cible(s)** : `src/core/Math.ts`
+- **Dépendances** : T-001
+- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
+- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Critères d'acceptation** : exporte au minimum Vec2, clamp, lerp, easeInQuad, easeOutQuad, easeInOutQuad, easeInCubic, easeOutCubic, easeInOutCubic, easeOutBack, easeOutExpo, rand, randRange, approach, distance. Chaque fonction documentée JSDoc. Aucune dépendance externe.
+- **Résumé réel** : src/core/Math.ts : Vec2 immuable, ops avec out-param, easings, rand, approach, distance. Testé par tests/math.unit.mjs.
+- **Statut** : DONE
+
+#### T-003 — Configuration centralisée
+- **Fichier(s) cible(s)** : `src/config/GameConfig.ts`, `src/config/Colors.ts`
+- **Dépendances** : T-001
+- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
+- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Critères d'acceptation** : toutes les constantes tunables y sont (résolution, gravité, vitesses, durées d'états, damages, knockbacks, timings d'animations, tailles de hitbox). Palette cyberpunk définie dans Colors.ts (cyan #0ff, magenta #f0f, jaune #ff0, violet, noir profond, etc.). Aucune constante magique ailleurs dans le code.
+- **Résumé réel** : GameConfig.ts (14 sections as const) + Colors.ts (PALETTE, P1_PALETTE, P2_PALETTE).
+- **Statut** : DONE
+
+#### T-004 — Boucle de jeu à pas fixe
+- **Fichier(s) cible(s)** : `src/core/Loop.ts`, `src/core/Game.ts`
+- **Dépendances** : T-001, T-002
+- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
+- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Critères d'acceptation** : Loop = accumulateur 60 Hz avec clamp anti-spirale-de-la-mort, callbacks `update(dt)` et `render(alpha)`. Game = orchestrateur (init, loop, scène courante). FPS stable à 60, aucune dérive temporelle.
+- **Résumé réel** : Loop.ts accumulateur 60 Hz (clamp MAX_STEPS_PER_FRAME, FPS glissant sans allocation), Game.setScene, interface Scene, TitleScene.
+- **Statut** : DONE
+
+### Phase 2 — Input et état
+
+#### T-005 — Input manager multi-joueurs
+- **Fichier(s) cible(s)** : `src/core/Input.ts`, `src/ui/InputMap.ts`
+- **Dépendances** : T-002, T-003, T-004
+- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
+- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Critères d'acceptation** : P1 et P2 peuvent presser des touches simultanément sans interférence. Key repeat ignoré. API : `isHeld`, `justPressed`, `justReleased`. Edge detection ne dure qu'une frame. Mappings P1/P2 définis dans InputMap.ts.
 - **Statut** : TODO
+
+#### T-006 — Machine à états générique
+- **Fichier(s) cible(s)** : `src/core/StateMachine.ts`
+- **Dépendances** : T-002, T-004
+- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
+- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Critères d'acceptation** : FSM typée avec états, transitions, `onEnter`/`onUpdate`/`onExit`, durée d'état optionnelle, auto-transition en fin d'état. Exemples d'usage dans les commentaires. Peut définir un état de 12 frames qui transitionne automatiquement.
+- **Statut** : TODO
+
+### Phase 3 — Squelette et animation
+
+#### T-007 — Squelette stickman
+- **Fichier(s) cible(s)** : `src/animation/Skeleton.ts`
+- **Dépendances** : T-002, T-003
+- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
+- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Critères d'acceptation** : ~15 joints définis (head, neck, spine, hip, shoulders L/R, elbows L/R, hands L/R, hips L/R, knees L/R, feet L/R). Pose idle debout par défaut (~1.8 unités de haut, largeur d'épaules ~0.5). Fonction `draw(ctx, joints, style)` rendant les os en lignes et la tête en cercle, avec glow néon. Un stickman debout est visible à l'écran.
+- **Statut** : TODO
+
+#### T-008 — Système de poses et clips
+- **Fichier(s) cible(s)** : `src/animation/Pose.ts`, `src/animation/Clip.ts`
+- **Dépendances** : T-007
+- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
+- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Critères d'acceptation** : Pose = Record<JointId, Vec2> relatif au hip. Clip = liste de keyframes `{time (0..1), pose, easing}`. Interpolation automatique avec easing. Type-safe sur les noms de joints. Peut interpoler idle → bras levé en 0.2 s.
+- **Statut** : TODO
+
+#### T-009 — Animator
+- **Fichier(s) cible(s)** : `src/animation/Animator.ts`
+- **Dépendances** : T-008
+- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
+- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Critères d'acceptation** : API `play(clip, loop, speed)`, `update(dt)`, `currentPose()`. Blend entre deux clips sur N frames. Boucle idle qui « respire ». Transition propre vers pose d'attaque en 3 frames, retour en 8 frames.
+- **Statut** : TODO
+
+### Phase 4 — Fighter et rendu
+
+#### T-010 — Entité Fighter (physique + état)
+- **Fichier(s) cible(s)** : `src/entities/Fighter.ts`
+- **Dépendances** : T-005, T-006
+- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
+- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Critères d'acceptation** : Fighter avec position, vélocité, facing (±1), santé 100, FSM (IDLE/WALK/CROUCH/JUMP/ATTACK/HITSTUN/BLOCKSTUN/RUSH/KO), gravité, friction. Méthodes `applyInput(inputState)`, `update(dt)`, `takeHit(damage, knockback, hitstun)`. Marche, saut, chute, knockback fonctionnels. Collision horizontale entre les deux fighters (push-out).
+- **Statut** : TODO
+
+#### T-011 — Rendu du stickman combattant
+- **Fichier(s) cible(s)** : `src/entities/Stickman.ts`
+- **Dépendances** : T-007, T-009, T-010
+- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
+- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Critères d'acceptation** : deux stickmen visibles, un rouge-magenta et un cyan-jaune, avec glow, positions et poses reflétant l'état Fighter. Le rendu se rafraîchit à chaque frame sans allocation excessive.
+- **Statut** : TODO
+
+### Phase 5 — Combat
+
+#### T-012 — Définition des moves
+- **Fichier(s) cible(s)** : `src/combat/Move.ts`, `src/combat/MoveSet.ts`
+- **Dépendances** : T-008, T-010
+- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
+- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Critères d'acceptation** : type Move = `{id, name, startup, active, recovery, damage, hitbox (relatif au fighter), hitstun, knockback, cancelInto: MoveId[], animation: ClipRef, sfx: string, level: 'high'|'low'}`. 18 moves définis : HP1, HP2, HP3A, HP3B, LP1, LP2, LP3A, LP3B, HK1, HK2, HK3A, HK3B, LK1, LK2, LK3A, LK3B, special, rush. Chaînes valides (cancelInto pointe vers le bon move suivant), timings cohérents (startup 4–10f, active 2–4f, recovery 8–16f).
+- **Statut** : TODO
+
+#### T-013 — Hitbox / hurtbox
+- **Fichier(s) cible(s)** : `src/combat/Hitbox.ts`
+- **Dépendances** : T-012
+- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
+- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Critères d'acceptation** : types Box et HurtboxSet (head, torso, legs). `getActiveHitbox(fighter)` renvoie la hitbox active du move courant. `checkHit(hitbox, hurtboxes)` renvoie la zone touchée ou null, avec miroir X selon le facing. Attaque haute touche head+torso, attaque basse touche legs uniquement.
+- **Statut** : TODO
+
+#### T-014 — Résolution de combat
+- **Fichier(s) cible(s)** : `src/combat/CombatSystem.ts`
+- **Dépendances** : T-010, T-012, T-013
+- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
+- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Critères d'acceptation** : détection par frame des hits entre les deux fighters. Application : damage, hitstun, knockback, hitstop 2–4 frames, déclenchement des effets (particules, shake, flash). Block correct : blockstun + chip 20 %. Block incorrect : dégâts pleins. Un coup porté déclenche hitstop, recul, perte de vie, effet visuel.
+- **Statut** : TODO
+
+#### T-015 — Système de combo
+- **Fichier(s) cible(s)** : `src/combat/Combo.ts`
+- **Dépendances** : T-012, T-014
+- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
+- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Critères d'acceptation** : si un move est en cours et que le joueur entre le move suivant pendant la cancel window, transition automatique. Compteur de combo accessible. Combo drop si fenêtre ratée ou interruption. Variante finale choisie par direction : forward = A, back = B. Test : HP → HP → HP (x3) fonctionne ; variante A envoie en l'air (launcher), variante B laisse au sol avec hitstun court (reset).
+- **Statut** : TODO
+
+### Phase 6 — Effets
+
+#### T-016 — Système de particules
+- **Fichier(s) cible(s)** : `src/effects/ParticleSystem.ts`
+- **Dépendances** : T-002, T-004
+- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
+- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Critères d'acceptation** : pool de 500 particules max. Types : spark (impact), trail (mouvement), ring (explosion), text (compteur combo), dust (atterrissage). API `spawnBurst(x, y, config)`. Update + render avec additive blending. 60 fps maintenu avec 300 particules actives.
+- **Statut** : TODO
+
+#### T-017 — Screen shake et flash
+- **Fichier(s) cible(s)** : `src/effects/ScreenShake.ts`, `src/effects/Flash.ts`
+- **Dépendances** : T-004
+- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
+- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Critères d'acceptation** : shake = intensité + décroissance exponentielle, appliqué à la caméra. Flash = overlay coloré bref (blanc sur impact lourd, rouge sur dégât). Impact frames = freeze visuel court sur coups lourds. Chaque coup lourd déclenche shake 4–8 px et flash blanc 2–3 frames. Pas de shake sur coups légers ni blocks.
+- **Statut** : TODO
+
+#### T-018 — Glow néon cyberpunk
+- **Fichier(s) cible(s)** : `src/effects/NeonGlow.ts`
+- **Dépendances** : T-003, T-016
+- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
+- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Critères d'acceptation** : helpers `drawNeonLine`, `drawNeonCircle`, `drawNeonText`, avec `shadowBlur` + composite `lighter` + double passe (halo + core). Palette cohérente avec Colors.ts. Le stickman a un halo néon crédible, les particules brillent, le HUD a un glow.
+- **Statut** : TODO
+
+### Phase 7 — Audio
+
+#### T-019 — Audio manager
+- **Fichier(s) cible(s)** : `src/audio/AudioManager.ts`
+- **Dépendances** : T-003, T-004
+- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
+- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Critères d'acceptation** : chargement SFX + BGM, volumes master/sfx/bgm, pool de sources pour rejeu rapide. SFX attendus : punch_light, punch_heavy, kick_light, kick_heavy, block, special_cast, special_hit, ko, jump, land, dash, combo_tick, menu_move, menu_select. BGM : fight_theme, menu_theme. Aucun glitch au rejeu rapide.
+- **Statut** : TODO
+
+### Phase 8 — HUD
+
+#### T-020 — HUD combat
+- **Fichier(s) cible(s)** : `src/ui/HUD.ts`
+- **Dépendances** : T-015, T-018
+- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
+- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Critères d'acceptation** : barres de vie gauche/droite avec dégradé néon et animation de perte progressive, compteur de combo, timer de round, indicateur de round (best of 3), messages « FIGHT! », « K.O. », « PERFECT ». La vie décrémente avec effet visuel, le combo counter apparaît et disparaît proprement, le timer décompte.
+- **Statut** : TODO
+
+### Phase 9 — Scènes
+
+#### T-021 — Scene + MenuScene
+- **Fichier(s) cible(s)** : `src/scenes/Scene.ts`, `src/scenes/MenuScene.ts`
+- **Dépendances** : T-005, T-018, T-019
+- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
+- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Critères d'acceptation** : interface Scene `{enter, exit, update, render}`. MenuScene : titre néon animé, options Solo / 2 Joueurs / Options / Quitter, navigation clavier, sélection avec glow. Transition vers FightScene. Échap revient au menu.
+- **Statut** : TODO
+
+#### T-022 — FightScene (intégration)
+- **Fichier(s) cible(s)** : `src/scenes/FightScene.ts`
+- **Dépendances** : T-011, T-014, T-015, T-016, T-017, T-019, T-020, T-021
+- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
+- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Critères d'acceptation** : scène principale instanciant 2 fighters, CombatSystem, HUD, Arena, caméra. Boucle : input → fighter update → combat resolve → effects → HUD. Conditions de victoire (KO ou timer 0), passage à ResultScene.
+- **Statut** : TODO
+
+#### T-023 — Arène cyberpunk
+- **Fichier(s) cible(s)** : `src/scenes/Arena.ts`
+- **Dépendances** : T-018
+- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
+- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Critères d'acceptation** : background en couches (parallaxe légère) : skyline néon, pluie de néon, panneaux holographiques, sol réfléchissant, ambiance sombre avec sources colorées. Animations mineures (clignotement, défilement lent). Coût de rendu < 1 ms par frame, aucun clipping avec les stickmen.
+- **Statut** : TODO
+
+### Phase 10 — Solo et polish
+
+#### T-024 — IA adversaire (mode solo)
+- **Fichier(s) cible(s)** : `src/ai/AIController.ts`
+- **Dépendances** : T-010, T-015
+- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
+- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Critères d'acceptation** : contrôleur IA qui pilote le fighter 2 : approche, attaque, block, retraite, combo basique. Difficulté paramétrable (easy/normal/hard) via probabilités et temps de réaction. L'IA se déplace, attaque, block parfois, ne reste pas collée au joueur. Challenge crédible en normal.
+- **Statut** : TODO
+
+#### T-025 — ResultScene et flux complet
+- **Fichier(s) cible(s)** : `src/scenes/ResultScene.ts`
+- **Dépendances** : T-021, T-022
+- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
+- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Critères d'acceptation** : écran de résultat avec « WINNER / PLAYER 1 / PLAYER 2 », boutons Rejouer / Menu, animation néon. Flux complet Menu → Fight → Result → Menu. Un round complet se joue, le gagnant s'affiche, on peut rejouer ou revenir au menu sans fuite mémoire.
+- **Statut** : TODO
+
+#### T-026 — Polish et tuning final
+- **Fichier(s) cible(s)** : `src/config/GameConfig.ts` + retouches ponctuelles
+- **Dépendances** : T-022, T-023, T-024, T-025
+- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
+- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Critères d'acceptation** : passe de tuning sur timings, vitesses, dégâts, effets. Passe de bug fixing. Ajout de juice (hitstop plus marqué, particules plus généreuses, sons plus punchy). Le jeu « sent » bon : les coups ont du poids, les combos sont gratifiants, le jeu est fun en solo et à 2.
+- **Statut** : TODO
+
+---
+
+## Règles d'exécution
+
+1. Les tâches s'exécutent **strictement dans l'ordre T-001 → T-026**.
+2. Chaque tâche utilise une **fenêtre de contexte neuve** (pas de réutilisation du contexte de la tâche précédente).
+3. Pipeline par tâche : **Explorer → Planner → Coder → Reviewer**.
+4. **Jamais deux sous-agents en parallèle.** Un seul agent actif à la fois.
+5. Après chaque tâche, mettre à jour `.claude/TASKS.json` (statut, résumé, plan, review).
+6. En cas de `REJECTED` du Reviewer, relancer le Coder avec le feedback structuré dans une nouvelle fenêtre.
+7. Les skills `code-conventions`, `test-patterns`, `api-contracts` sont auto-chargés par correspondance de description. Les remplir avec le contenu réel du projet avant T-001.
