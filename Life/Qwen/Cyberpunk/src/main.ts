@@ -10,3 +10,12 @@ if (!canvas) {
 const game = new Game(canvas);
 game.setScene(new TitleScene(game.ctx));
 game.start();
+
+// Exposé pour les tests de bout en bout (tests/e2e.mjs).
+declare global {
+  interface Window {
+    /** Instance du jeu (tests e2e). */
+    __game: Game;
+  }
+}
+window.__game = game;

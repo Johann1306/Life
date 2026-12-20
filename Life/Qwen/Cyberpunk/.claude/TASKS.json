@@ -61,6 +61,46 @@
       "summary": "Loop accumulateur 60 Hz (clamp 5 steps, FPS glissant sans allocation), Game orchestrateur avec setScene, interface Scene, titre déplacé dans TitleScene.",
       "plan": null,
       "review": null
+    },
+    {
+      "id": "T-005",
+      "title": "Input manager multi-joueurs",
+      "files": [
+        "src/ui/InputMap.ts",
+        "src/core/Input.ts",
+        "src/core/Game.ts",
+        "src/main.ts",
+        "tests/input.unit.mjs",
+        "tests/e2e.mjs",
+        "package.json"
+      ],
+      "depends_on": [
+        "T-002",
+        "T-003",
+        "T-004"
+      ],
+      "status": "DONE",
+      "summary": "InputMap.ts (données seules : INPUT_MAP p1/p2 x 12 actions via event.code, PREVENT_DEFAULT_CODES, codesFor) + class Input (isHeld/justPressed/justReleased, clearEdges consomme les edges 1x par step, e.repeat ignoré, blur vide tout, destroy). Game possède readonly input et clearEdges après scene.update ; main.ts expose window.__game. Tests : tests/input.unit.mjs (34 assertions) + bloc clavier e2e.",
+      "plan": "1) src/ui/InputMap.ts : types PlayerId/ActionId, INPUT_MAP, PREVENT_DEFAULT_CODES, codesFor. 2) src/core/Input.ts : class Input(target = window), handlers en champs fléchés, sets held/pressed/released par code. 3) Câblage Game (clearEdges dans le wrapper update, reset dans stop) + window.__game. 4) tests/input.unit.mjs (compilation tsc CommonJS vers temp, FakeTarget) + bloc e2e puppeteer (KeyF/Numpad1).",
+      "review": null
+    },
+    {
+      "id": "T-006",
+      "title": "Machine à états générique",
+      "files": [
+        "src/core/StateMachine.ts",
+        "tests/statemachine.unit.mjs",
+        "package.json",
+        ".claude/skills/api-contracts/SKILL.md"
+      ],
+      "depends_on": [
+        "T-002",
+        "T-004"
+      ],
+      "status": "DONE",
+      "summary": "StateMachine.ts : interface StateDef<S> (enter/update/exit, duration en frames, next) + class StateMachine<S extends string> (addState chaînable, setState différé à la fin du prochain update, guard + force, canTransition, update(dt) avec horloge en frames via TIMING.fixedStepHz, getters current/elapsed/isLast, reset). États inconnus = throw (sauf force), Map.get ?? emptyDef (pas de !). Exemple Fighter 12 frames en tête de fichier. Tests : tests/statemachine.unit.mjs (33 assertions) ; script test:statemachine dans npm test avant e2e.",
+      "plan": "1) src/core/StateMachine.ts générique S extends string, sémantique update(dt) : pending appliqué en fin de step, auto-sortie si duration écoulée, update du nouvel état non appelé pendant le step. 2) tests/statemachine.unit.mjs sur le modèle de input.unit.mjs (tsc CommonJS vers mkdtemp). 3) Câblage package.json + SKILL.md.",
+      "review": null
     }
   ]
 }

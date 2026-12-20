@@ -156,6 +156,67 @@ try {
   ok('canvas redessiné en continu', fps.frames > 30);
   ok('FPS ~60 (>= 50)', fps.fps >= 50, `${fps.fps.toFixed(1)} fps`);
 
+  // --- 4b. Clavier multi-joueurs (T-005) -----------------------------------
+  log('\n[4b] Input clavier P1/P2 (2 s)');
+  const hasInput = await page.evaluate(() => !!window.__game?.input);
+  ok('window.__game.input exposé', hasInput);
+  if (hasInput) {
+    // Échantillonne l'état des entrées à chaque pas de simulation (clearEdges).
+    await page.evaluate(() => {
+      const input = window.__game.input;
+      window.__kb = { samples: [], recording: false };
+      const orig = input.clearEdges.bind(input);
+      input.clearEdges = () => {
+        if (window.__kb.recording) {
+          window.__kb.samples.push({
+            p1Punch: input.isHeld('p1', 'punchHigh'),
+            p1Jump: input.isHeld('p1', 'jump'),
+            p2Punch: input.isHeld('p2', 'punchHigh'),
+            p1Pressed: input.justPressed('p1', 'punchHigh'),
+            p2Pressed: input.justPressed('p2', 'punchHigh'),
+            p1Released: input.justReleased('p1', 'punchHigh'),
+          });
+        }
+        orig();
+      };
+    });
+    await page.evaluate(() => { window.__kb.samples.length = 0; window.__kb.recording = true; });
+    await new Promise((r) => setTimeout(r, 200));
+    await page.keyboard.down('f');
+    await new Promise((r) => setTimeout(r, 100));
+    await page.keyboard.down('Numpad1');
+    await new Promise((r) => setTimeout(r, 300));
+    const midSamples = await page.evaluate(() => window.__kb.samples.length);
+    await page.keyboard.up('f');
+    await new Promise((r) => setTimeout(r, 200));
+    await page.keyboard.up('Numpad1');
+    await new Promise((r) => setTimeout(r, 200));
+    const samples = await page.evaluate(() => { window.__kb.recording = false; return window.__kb.samples; });
+    const p1Held = samples.filter((s) => s.p1Punch);
+    const p2Held = samples.filter((s) => s.p2Punch);
+    ok('P1 punchHigh détecté (KeyF)', p1Held.length > 0, `samples=${p1Held.length}`);
+    ok('P2 punchHigh détecté (Numpad1)', p2Held.length > 0, `samples=${p2Held.length}`);
+    ok('P2 non affecté par KeyF seul',
+      samples.some((s) => s.p1Punch && !s.p2Punch) && midSamples > 0);
+    ok('P1 non affecté par Numpad1 seul', samples.some((s) => s.p2Punch && !s.p1Punch));
+    const p1Pressed = samples.filter((s) => s.p1Pressed).length;
+    const p2Pressed = samples.filter((s) => s.p2Pressed).length;
+    ok('justPressed p1.punchHigh dure 1 step', p1Pressed === 1, `=${p1Pressed}`);
+    ok('justPressed p2.punchHigh dure 1 step', p2Pressed === 1, `=${p2Pressed}`);
+    ok('justReleased p1.punchHigh vu une fois', samples.filter((s) => s.p1Released).length === 1);
+    // Relâchement complet : plus aucun held.
+    await new Promise((r) => setTimeout(r, 200));
+    const after = await page.evaluate(() => {
+      window.__kb.samples.length = 0;
+      window.__kb.recording = true;
+      return new Promise((res) => setTimeout(() => {
+        window.__kb.recording = false;
+        res({ n: window.__kb.samples.length, held: window.__kb.samples.some((s) => s.p1Punch || s.p2Punch) });
+      }, 200));
+    });
+    ok("après relâchement, plus d'état held", after.n > 0 && !after.held, JSON.stringify(after));
+  }
+
   await page.screenshot({ path: join(reports, 'screenshot.png') });
 
   // --- 5. Serveur dev (T-001) ---------------------------------------------

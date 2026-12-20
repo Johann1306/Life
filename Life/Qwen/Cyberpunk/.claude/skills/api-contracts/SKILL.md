@@ -1,6 +1,6 @@
 ---
 name: api-contracts
-description: "Interfaces publiques du projet Cyberpunk Stickman Fighters (Vec2/Math, Scene, Game, Loop, GameConfig, Palette). Règle : toute nouvelle interface publique est documentée ici. Charger avant de modifier une API existante ou d'en ajouter une."
+description: "Interfaces publiques du projet Cyberpunk Stickman Fighters (Vec2/Math, Scene, Game, Loop, Input, InputMap, StateMachine, GameConfig, Palette). Règle : toute nouvelle interface publique est documentée ici. Charger avant de modifier une API existante ou d'en ajouter une."
 ---
 
 # Contrats d'interfaces publics
@@ -32,11 +32,58 @@ code de la Phase 1 ; ne les changer ici qu'après avoir changé le code.
   `getScene(): Scene | null`, `setScene(scene: Scene | null)` — appelle `exit()` de l'ancienne,
   puis `enter()` de la nouvelle.
 
+## src/ui/InputMap.ts
+- `type PlayerId = 'p1' | 'p2'` — identifiant joueur.
+- `type ActionId` — `'moveLeft' | 'moveRight' | 'jump' | 'crouch' | 'punchHigh' | 'punchLow' |
+  `'kickHigh' | 'kickLow' | 'blockHigh' | 'blockLow' | 'special' | 'rush'`.
+- `INPUT_MAP: Readonly<Record<PlayerId, Readonly<Record<ActionId, readonly string[]>>>>` — codes
+  `event.code` par joueur/action (plusieurs codes possibles, ex. P1 rush = ShiftLeft+ShiftRight).
+  P1 : KeyA/KeyD/KeyW/KeyS, KeyF/KeyG (punch), KeyR/KeyT (kick), KeyV/KeyB (block), Space, Shift.
+  P2 : Arrow*, Numpad1..4 (attaque), Numpad5/6 (block), Numpad0 (special), NumpadEnter (rush).
+  Module de données seules, sans DOM : importable sous Node.
+- `PREVENT_DEFAULT_CODES: ReadonlySet<string>` — codes pour lesquels `Input` appelle
+  `preventDefault` (Space, flèches, Shift, Numpad0..6, NumpadEnter).
+- `codesFor(player, action): readonly string[]` — codes mappés (tableau vide si inconnu).
+
+## src/core/Input.ts
+- `class Input` : `constructor(target: EventTarget = window)`,
+  `isHeld(player, action): boolean`, `justPressed(player, action): boolean`,
+  `justReleased(player, action): boolean`, `clearEdges(): void`, `reset(): void`,
+  `destroy(): void`.
+  Contrat : état suivi par code physique (`event.code`), `e.repeat` ignoré, `blur` vide tout.
+  **`clearEdges()` doit être appelé exactement 1× par pas de simulation** (jamais dans le rendu) ;
+  un edge (`justPressed`/`justReleased`) ne dure donc qu'un update step. Le `Game` le fait dans son
+  wrapper update, après `scene.update(dt)`. Les trois getters ne consomment pas.
+  `Game.stop()` appelle `reset()` (l'Input reste câblé, réutilisable après `start()`).
+
 ## src/core/Loop.ts
 - `class Loop` : `constructor(update: (dt: number) => void, render: (alpha: number) => void)`,
   `start()`, `stop()`, `isRunning(): boolean`, `getFps(): number`.
   Contrat : `update` appelé un nombre entier de fois par frame à pas fixe
   (`TIMING.fixedDt`), clampé à `MAX_STEPS_PER_FRAME` steps par frame (anti-spirale).
+
+## src/core/StateMachine.ts
+- `interface StateDef<S extends string>` : définition d'état, tout optionnel —
+  `enter?: (from: S | null) => void`, `update?: (dt: number, elapsed: number) => void`,
+  `exit?: (to: S) => void`, `duration?: number` (frames à 60 Hz, absent = infini),
+  `next?: S` (cible si `duration` écoulée, sinon `defaultState`).
+- `class StateMachine<S extends string>` : `constructor(initial: S, defaultState?: S)`
+  (`defaultState` défaut = `initial`), `addState(name, def): this` (chaînable, remplace),
+  `setState(next, force = false): void`, `canTransition(from, to): boolean`,
+  `setGuard(guard: (from, to) => boolean): void`, `update(dt: number): void`,
+  `reset(): void`, getters `current: S`, `elapsed: number` (secondes dans l'état),
+  `isLast: boolean` (état sortant tout seul).
+  Contrat : les états sont des chaînes (union), pas d'enum ; aucun graphe de transitions
+  déclaré, tout est permis sauf refus du guard. `update(dt` avec `dt = TIMING.fixedDt`)
+  incrémente l'horloge de `dt * 60` frames ; **tout `setState` est différé à la fin du
+  prochain `update()`** (jamais deux bascules dans un step), y compris hors `update` ;
+  un état duré (`elapsed >= duration`) sort auto vers `next ?? defaultState` en fin de step ;
+  l'`update` du nouvel état n'est pas appelé pendant le step de la transition ;
+  `setState(état courant)` = no-op ; `setState(état jamais déclaré)` = `throw` sauf
+  `force = true` (alors définition vide) ; `force = true` court-circuite aussi le guard.
+  L'`enter` de l'état initial (avec `from = null`) est déclenché paresseusement au premier
+  `update()` ou premier `setState()`. `reset()` revient à `initial` en passant par une
+  transition normale (exit puis enter).
 
 ## src/config/GameConfig.ts
 Sections `as const` (lecture seule) : `RESOLUTION`, `TIMING` (dont `fixedDt`), `PHYSICS`,
@@ -54,6 +101,6 @@ Ajouter une constante = l'ajouter à la bonne section, jamais dans un autre fich
 - `<canvas id="game">` : point d'entrée unique, `src/main.ts` le récupère et instancie `Game`.
 
 ## À documenter ici (phases suivantes)
-Input (`isHeld`, `justPressed`, `justReleased`), StateMachine, Fighter, Move/MoveSet,
+Fighter, Move/MoveSet,
 Hitbox (`Box`, `HurtboxSet`, `checkHit`), CombatSystem, Combo, ParticleSystem (`spawnBurst`),
 NeonGlow (`drawNeonLine/Circle/Text`), AudioManager, HUD, AIController.

@@ -141,10 +141,11 @@ endroit.)
 #### T-005 — Input manager multi-joueurs
 - **Fichier(s) cible(s)** : `src/core/Input.ts`, `src/ui/InputMap.ts`
 - **Dépendances** : T-002, T-003, T-004
-- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
-- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Résumé de l'existant** : Rien : aucun module input, pas de DOM utilisé en dehors de main.ts/Game.ts.
+- **Plan d'implémentation** : 1) `src/ui/InputMap.ts` : données seules (types PlayerId/ActionId, INPUT_MAP p1/p2 x 12 actions via `event.code`, PREVENT_DEFAULT_CODES, `codesFor`). 2) `src/core/Input.ts` : class Input(target = window), trois sets held/pressed/released par code, `e.repeat` ignoré, blur vide tout, `clearEdges()` consomme les edges, `destroy()`. 3) Câblage : Game possède `readonly input`, `clearEdges()` après `scene.update(dt)` dans le wrapper update, `reset()` dans stop() ; main.ts expose `window.__game`. 4) Tests : `tests/input.unit.mjs` (34 assertions, FakeTarget) + bloc clavier e2e (KeyF/Numpad1).
 - **Critères d'acceptation** : P1 et P2 peuvent presser des touches simultanément sans interférence. Key repeat ignoré. API : `isHeld`, `justPressed`, `justReleased`. Edge detection ne dure qu'une frame. Mappings P1/P2 définis dans InputMap.ts.
-- **Statut** : TODO
+- **Résumé réel** : Validé 2026-12-20 : tsc 0 erreur, unit 34 assertions PASS, e2e PASS (~60 fps). P1 rush = ShiftLeft/ShiftRight, P2 rush = NumpadEnter (≠ Enter).
+- **Statut** : DONE
 
 #### T-006 — Machine à états générique
 - **Fichier(s) cible(s)** : `src/core/StateMachine.ts`
@@ -152,7 +153,9 @@ endroit.)
 - **Résumé de l'existant** : _(à remplir par l'Explorateur)_
 - **Plan d'implémentation** : _(à remplir par le Planificateur)_
 - **Critères d'acceptation** : FSM typée avec états, transitions, `onEnter`/`onUpdate`/`onExit`, durée d'état optionnelle, auto-transition en fin d'état. Exemples d'usage dans les commentaires. Peut définir un état de 12 frames qui transitionne automatiquement.
-- **Statut** : TODO
+- **Résumé de l'existant** : Aucun FSM avant cette tâche ; `TIMING.fixedStepHz`/`fixedDt` (GameConfig) et `STATE_TIMING` existent déjà ; style de référence `src/core/Input.ts` et harnais `tests/input.unit.mjs`.
+- **Plan d'implémentation** : 1) `src/core/StateMachine.ts` : `interface StateDef<S>` (enter/update/exit, duration en frames, next) + `class StateMachine<S extends string>` ; états = union de chaînes, pas de graphe déclaré, guard optionnel ; sémantique update(dt) : horloge en frames (`dt * TIMING.fixedStepHz`), tout `setState` différé à la fin du prochain update, auto-sortie `next ?? defaultState` quand `elapsed >= duration`, `update` du nouvel état non appelé pendant le step de transition, setState d'un état inconnu = throw (sauf `force`), `Map.get ?? emptyDef` (pas de `!`). 2) Exemple Fighter 4+3+5 = 12 frames en commentaire de tête. 3) `tests/statemachine.unit.mjs` (compilation tsc strict vers mkdtemp + 9 scénarios). 4) Câblage package.json + SKILL.md.
+- **Statut** : DONE
 
 ### Phase 3 — Squelette et animation
 

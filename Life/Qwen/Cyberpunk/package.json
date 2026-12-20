@@ -8,8 +8,10 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test:math": "node tests/math.unit.mjs",
+    "test:input": "node tests/input.unit.mjs",
+    "test:statemachine": "node tests/statemachine.unit.mjs",
     "test:e2e": "node tests/e2e.mjs",
-    "test": "npm run test:math && npm run test:e2e"
+    "test": "npm run test:math && npm run test:input && npm run test:statemachine && npm run test:e2e"
   },
   "devDependencies": {
     "puppeteer-core": "^26.3.0",

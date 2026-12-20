@@ -1,5 +1,6 @@
 import { RESOLUTION } from '../config/GameConfig';
 import type { Scene } from '../scenes/Scene';
+import { Input } from './Input';
 import { Loop } from './Loop';
 
 /**
@@ -17,6 +18,7 @@ export class Game {
   readonly canvas: HTMLCanvasElement;
   readonly ctx: CanvasRenderingContext2D;
   readonly loop: Loop;
+  readonly input: Input;
 
   private scene: Scene | null = null;
 
@@ -33,8 +35,13 @@ export class Game {
     if (!ctx) throw new Error('Contexte 2D indisponible');
     this.ctx = ctx;
 
+    this.input = new Input();
+
     this.loop = new Loop(
-      (dt) => this.scene?.update(dt),
+      (dt) => {
+        this.scene?.update(dt);
+        this.input.clearEdges();
+      },
       (alpha) => this.render(alpha),
     );
   }
@@ -62,9 +69,10 @@ export class Game {
     this.loop.start();
   }
 
-  /** Arrêt propre : boucle stoppée et scène quittée. */
+  /** Arrêt propre : boucle stoppée, scène quittée et entrées remises à zéro. */
   stop(): void {
     this.loop.stop();
+    this.input.reset();
     this.scene?.exit?.();
     this.scene = null;
   }
