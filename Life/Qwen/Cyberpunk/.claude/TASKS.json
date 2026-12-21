@@ -313,6 +313,27 @@
       "summary": "NeonGlow.ts : type NeonStyle (glow/core + options blur/width/font/align/baseline) et helpers drawNeonLine, drawNeonCircle, drawNeonText — halo (lighter + shadowBlur) puis core (source-over, blur 0), save/restore équilibré, zéro allocation par frame. GameConfig : section NEON (haloWidthMultiplier 1.6, textBlur 12). tests/neon-glow.unit.mjs (28 assertions), script test:neon-glow. api-contracts documenté. Pas de câblage HUD/stickman (tâches ultérieures T-020/T-021). Validé 2026-12-21.",
       "plan": null,
       "review": "APPROVED"
+    },
+    {
+      "id": "T-019",
+      "title": "Audio manager",
+      "phase": 7,
+      "files": [
+        "src/audio/AudioManager.ts",
+        "src/audio/WebAudioBackend.ts",
+        "src/config/GameConfig.ts",
+        "tests/audio.unit.mjs",
+        "package.json",
+        ".claude/skills/api-contracts/SKILL.md"
+      ],
+      "depends_on": [
+        "T-003",
+        "T-004"
+      ],
+      "status": "DONE",
+      "summary": "AudioManager.ts : classe AudioManager (backend injecté, init idempotent, unlock/resume autoplay, playSfx pool round-robin AUDIO.sfxPoolSize par nom, playBgm/stopBgm avec fondu, volumes master/sfx/bgm clampés [0,1] NaN→0 avec propagation master×bus, activeSfxVoices, dispose idempotent) ; fabriques createAudioManager() (null si Web Audio absent) et createAudioManagerWith(). WebAudioBackend.ts : contexte lazy, synthèse procédurale des 14 SFX + 2 BGM (buffers PCM cachés par nom, pas d'assets externes). GameConfig : AUDIO étendu (sfx, bgm, sampleRate, sfxPoolSize, sfxFadeSeconds, bgmFadeSeconds) + SFX_NAMES/BGM_NAMES as const. tests/audio.unit.mjs (43 checks), script test:audio chaîné dans test. api-contracts documenté. src/main.ts non câblé (tâche ultérieure). Validé 2026-12-21.",
+      "plan": null,
+      "review": "APPROVED"
     }
   ]
 }

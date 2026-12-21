@@ -276,7 +276,7 @@ endroit.)
 - **Résumé de l'existant** : _(à remplir par l'Explorateur)_
 - **Plan d'implémentation** : _(à remplir par le Planificateur)_
 - **Critères d'acceptation** : chargement SFX + BGM, volumes master/sfx/bgm, pool de sources pour rejeu rapide. SFX attendus : punch_light, punch_heavy, kick_light, kick_heavy, block, special_cast, special_hit, ko, jump, land, dash, combo_tick, menu_move, menu_select. BGM : fight_theme, menu_theme. Aucun glitch au rejeu rapide.
-- **Statut** : TODO
+- **Statut** : DONE (2026-12-21)
 
 ### Phase 8 — HUD
 

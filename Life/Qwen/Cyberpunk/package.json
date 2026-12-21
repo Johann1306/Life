@@ -12,7 +12,7 @@
     "test:statemachine": "node tests/statemachine.unit.mjs",
     "test:fighter": "node tests/fighter.unit.mjs",
     "test:e2e": "node tests/e2e.mjs",
-    "test": "npm run test:math && npm run test:input && npm run test:statemachine && npm run test:skeleton && npm run test:poseclip && npm run test:animator && npm run test:fighter && npm run test:stickman && npm run test:e2e && npm run test:moveset && npm run test:hitbox && npm run test:combat && npm run test:combo && npm run test:particles && npm run test:shake-flash && npm run test:neon-glow",
+    "test": "npm run test:math && npm run test:input && npm run test:statemachine && npm run test:skeleton && npm run test:poseclip && npm run test:animator && npm run test:fighter && npm run test:stickman && npm run test:e2e && npm run test:moveset && npm run test:hitbox && npm run test:combat && npm run test:combo && npm run test:particles && npm run test:shake-flash && npm run test:neon-glow && npm run test:audio",
     "test:skeleton": "node tests/skeleton.unit.mjs",
     "test:poseclip": "node tests/pose-clip.unit.mjs",
     "test:animator": "node tests/animator.unit.mjs",
@@ -23,7 +23,8 @@
     "test:combo": "node tests/combo.unit.mjs",
     "test:particles": "node tests/particles.unit.mjs",
     "test:shake-flash": "node tests/shake-flash.unit.mjs",
-    "test:neon-glow": "node tests/neon-glow.unit.mjs"
+    "test:neon-glow": "node tests/neon-glow.unit.mjs",
+    "test:audio": "node tests/audio.unit.mjs"
   },
   "devDependencies": {
     "puppeteer-core": "^26.3.0",

@@ -267,7 +267,29 @@ export const AUDIO = {
   block: 0.7,
   /** Volume de la musique 0..1. */
   music: 0.5,
+  /** Volume du bus des effets sonores 0..1 (effectif = master × sfx). */
+  sfx: 1,
+  /** Volume du bus de la musique 0..1 (effectif = master × bgm). */
+  bgm: 0.5,
+  /** Fréquence d'échantillonnage (Hz) des buffers PCM générés par synthèse procédurale. */
+  sampleRate: 44100,
+  /** Taille du pool de sources par SFX (rejeu rapide, round-robin). */
+  sfxPoolSize: 4,
+  /** Fondu (s) appliqué à l'ancienne voix quand un slot du pool est réutilisé. */
+  sfxFadeSeconds: 0.005,
+  /** Fondu (s) appliqué au BGM lors d'un changement de thème ou d'un arrêt. */
+  bgmFadeSeconds: 0.25,
 } as const;
+
+/** Noms des effets sonores jouables via `AudioManager.playSfx` (T-019). */
+export const SFX_NAMES = [
+  'punch_light', 'punch_heavy', 'kick_light', 'kick_heavy', 'block',
+  'special_cast', 'special_hit', 'ko', 'jump', 'land', 'dash',
+  'combo_tick', 'menu_move', 'menu_select',
+] as const;
+
+/** Noms des musiques jouables via `AudioManager.playBgm` (T-019). */
+export const BGM_NAMES = ['fight_theme', 'menu_theme'] as const;
 
 /** Rendu. */
 export const RENDER = {

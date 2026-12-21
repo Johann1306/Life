@@ -291,5 +291,45 @@ précédent (composite, styles, lineWidth, shadow, police, alignements, alpha).
 - `NEON = { haloWidthMultiplier: 1.6, textBlur: 12 } as const` — multiplicateur
   d'épaisseur du halo par rapport au core ; flou (shadowBlur) par défaut du texte néon.
 
+## src/audio/AudioManager.ts — AudioManager (T-019)
+Gestionnaire audio SFX + BGM, DOM-free au niveau module (aucun `AudioContext` créé
+hors navigateur ; `createAudioManager()` renvoie `null` si Web Audio indisponible).
+
+### Types
+- `SfxName` = `(typeof SFX_NAMES)[number]` ; `BgmName` = `(typeof BGM_NAMES)[number]`.
+- `AudioBufferHandle { readonly duration: number }` — buffer PCM immuable.
+- `AudioVoiceHandle { stop(fadeSeconds): void; setVolume(volume): void; onEnded(cb): void }`
+  — `stop` idempotent, `fadeSeconds ≤ 0` = arrêt brutal ; `onEnded` appelé une seule fois.
+- `AudioBackend { createBuffer(samples); createVoice(buffer, volume, loop); resume(); state(); close() }`
+  — point d'injection (Web Audio réel ou faux backend de test).
+
+### Constantes (src/config/GameConfig.ts)
+- `AUDIO` : `master`, `hit`, `block`, `music` (legacy) + `sfx: 1`, `bgm: 0.5`,
+  `sampleRate: 44100`, `sfxPoolSize: 4`, `sfxFadeSeconds: 0.005`, `bgmFadeSeconds: 0.25`.
+- `SFX_NAMES` (14) : `punch_light`, `punch_heavy`, `kick_light`, `kick_heavy`, `block`,
+  `special_cast`, `special_hit`, `ko`, `jump`, `land`, `dash`, `combo_tick`,
+  `menu_move`, `menu_select`.
+- `BGM_NAMES` (2) : `fight_theme`, `menu_theme`.
+
+### Classe AudioManager
+- `constructor(backend: AudioBackend)` ; `init(): void` idempotent (synthétise tous les
+  buffers, alloue les pools) ; `unlock(): void` — à appeler sur geste utilisateur
+  (resume + init, idempotent).
+- `playSfx(name: SfxName): void` — no-op si non initialisé/après `dispose()`, ne jette
+  jamais ; pool round-robin de `AUDIO.sfxPoolSize` voix par nom, écrasement fondu sur
+  `AUDIO.sfxFadeSeconds` ; volume effectif = master × sfx.
+- `playBgm(name: BgmName): void` — no-op si même thème actif ; changement de nom = fondu
+  de l'ancien sur `AUDIO.bgmFadeSeconds` ; `stopBgm(): void` idempotent.
+- `setMasterVolume/setSfxVolume/setBgmVolume(v)` + `getMasterVolume/getSfxVolume/getBgmVolume()`
+  — clamp [0,1], NaN/Infinity → 0 ; propagation immédiate aux voix actives.
+- `activeSfxVoices(name): number` ; `dispose(): void` idempotent (ferme le backend une fois).
+
+### Fabriques / backend
+- `createAudioManager(): AudioManager | null` — `null` hors navigateur.
+- `createAudioManagerWith(backend: AudioBackend): AudioManager` — tests/backends alternatifs.
+- `src/audio/WebAudioBackend.ts` : `isWebAudioAvailable(): boolean`,
+  `synthesizeSfx(name): Float32Array`, `synthesizeBgm(name): Float32Array`,
+  `class WebAudioBackend implements AudioBackend` (lazy context, `webkitAudioContext`).
+
 ## À documenter ici (phases suivantes)
-ParticleSystem (`spawnBurst`), AudioManager, HUD, AIController.
+ParticleSystem (`spawnBurst`), HUD, AIController.
