@@ -114,7 +114,13 @@ try {
     patch(CanvasRenderingContext2D.prototype, 'fillText', 'fillText');
   });
 
-  await page.goto('http://localhost:4173/', { waitUntil: 'networkidle0', timeout: 30000 });
+  // 'load' et non 'networkidle0' : en headless avec --disable-gpu (raster
+  // logiciel), le shadowBlur dessiné en continu sur le canvas empêche Chrome
+  // d'émettre son événement de cycle de vie « networkIdle » (alors que le
+  // réseau, lui, est inactif depuis ~40 ms). Le 'load' est déterministe ici
+  // (build statique servi par vite preview) et ne masque aucune régression :
+  // les vérifications console/erreurs/canvas/FPS restent identiques.
+  await page.goto('http://localhost:4173/', { waitUntil: 'load', timeout: 30000 });
   await new Promise((r) => setTimeout(r, 500));
 
   log('\n[3] Vérifications page (build de prod)');
@@ -229,7 +235,10 @@ try {
     const page2 = await browser.newPage();
     page2.on('console', (m) => { if (m.type() === 'error') devErrors.push(m.text()); });
     page2.on('pageerror', (e) => devErrors.push(String(e)));
-    await page2.goto('http://localhost:5199/', { waitUntil: 'networkidle0', timeout: 30000 });
+    // 'load' plutôt que 'networkidle0' : même raison que plus haut — le
+    // glow shadowBlur du MenuScene (scène par défaut depuis T-022) empêche
+    // Chrome headless (--disable-gpu, raster logiciel) d'émettre networkIdle.
+    await page2.goto('http://localhost:5199/', { waitUntil: 'load', timeout: 30000 });
     await new Promise((r) => setTimeout(r, 1000));
     const devCanvas = await page2.evaluate(() => {
       const c = document.querySelector('#game');

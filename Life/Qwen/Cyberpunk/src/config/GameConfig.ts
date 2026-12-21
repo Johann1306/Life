@@ -139,6 +139,58 @@ export const STATE_TIMING = {
   blockstunBase: 12,
 } as const;
 
+/**
+ * Décor de l'arène (T-023) : fond de combat en couches parallaxées.
+ * Tunables du décor ; les positions verticales se dérivent de `PHYSICS.groundY`
+ * et `RESOLUTION` au moment de la construction de l'`Arena`.
+ */
+export const ARENA = {
+  /** Nombre de silhouettes d'immeubles lointains (parallaxe `parallaxFar`). */
+  skylineFarCount: 24,
+  /** Nombre de silhouettes d'immeubles proches (parallaxe `parallaxMid`). */
+  skylineNearCount: 14,
+  /** Fraction minimale de la hauteur d'un immeuble (relatif à groundY). */
+  skylineMinHFrac: 0.08,
+  /** Fraction maximale de la hauteur d'un immeuble (relatif à groundY). */
+  skylineMaxHFrac: 0.35,
+  /** Fraction minimale de la largeur d'un immeuble (relatif à la résolution). */
+  skylineMinWFrac: 0.03,
+  /** Fraction maximale de la largeur d'un immeuble (relatif à la résolution). */
+  skylineMaxWFrac: 0.08,
+  /** Nombre maximal de fenêtres allumées par couche (budget de rendu). */
+  skylineWindowBudget: 24,
+  /** Taille d'une fenêtre allumée (px). */
+  windowSize: 4,
+  /** Nombre de panneaux holographiques flottants au-dessus de l'horizon. */
+  panelCount: 5,
+  /** Alpha de base d'un panneau holographique (avant modulation de clignotement). */
+  panelAlpha: 0.12,
+  /** Nombre de gouttes de pluie de néon (pool pré-alloué). */
+  rainCount: 80,
+  /** Vitesse de base de la pluie px/s. */
+  rainSpeed: 900,
+  /** Longueur d'une goutte de pluie px. */
+  rainLen: 14,
+  /** Alpha de base des bandes de reflet du sol. */
+  floorStripeAlpha: 0.08,
+  /** Taille de la table de clignotement pré-calculée. */
+  flickerTableSize: 64,
+  /** Fréquence de clignotement en Hz (index de la table). */
+  flickerHz: 8,
+  /** Luminosité minimale du clignotement (0..1). */
+  flickerMin: 0.6,
+  /** Vitesse de défilement du décor de fond px/s. */
+  scrollSpeed: 12,
+  /** Facteur de parallaxe du skyline lointain. */
+  parallaxFar: 0.15,
+  /** Facteur de parallaxe des panneaux holographiques. */
+  parallaxMid: 0.3,
+  /** Facteur de parallaxe de la pluie / du sol. */
+  parallaxNear: 0.5,
+  /** Graine du PRNG déterministe (silhouettes, fenêtres, panneaux, pluie, clignotement). */
+  seed: 2023,
+} as const;
+
 /** Réglages du système de combo (T-015), en frames à 60 Hz. */
 export const COMBO = {
   /** Frames de recovery annulables : le cancel est possible pendant les frames actives + ce nombre de frames de recovery. */
@@ -257,6 +309,18 @@ export const ROUND = {
   introFreeze: 90,
 } as const;
 
+/** Spécifique à la scène de combat (FightScene). */
+export const FIGHT_SCENE = {
+  /** Facteur de lerp du décalage de caméra vers le milieu des combattants par frame. */
+  camLerp: 0.1,
+  /** Décalage horizontal maximal du fond (parallaxe), px. */
+  camMaxOffset: 120,
+  /** Distance de chaque combattant au centre de l'arène au départ, px. */
+  startOffsetPx: 160,
+  /** Frames de pause après la fin du match avant le retour au menu. */
+  matchEndDelayFrames: 120,
+} as const;
+
 /** Audio. */
 export const AUDIO = {
   /** Volume master 0..1. */
@@ -355,6 +419,30 @@ export const HUD = {
   msgFadeFraction: 0.25,
   /** Ordonnée du message central, fraction de RESOLUTION.height. */
   msgY: 0.4,
+} as const;
+
+/** Réglages du menu principal (T-021) : titre animé + liste d'options. */
+export const MENU = {
+  /** Fréquence de pulsation du glow du titre (Hz). */
+  titlePulseHz: 0.6,
+  /** Amplitude verticale du flottement du titre px. */
+  titleBobPx: 6,
+  /** Fréquence du flottement vertical du titre (Hz). */
+  titleBobHz: 0.3,
+  /** Ordonnée de la première option, fraction de RESOLUTION.height. */
+  optionsTop: 0.55,
+  /** Écart vertical entre deux options px. */
+  optionsGap: 64,
+  /** Multiplicateur de taille de la police de l'option sélectionnée. */
+  selectedScale: 1.25,
+  /** Opacité (alpha) des options non sélectionnées (0..1). */
+  idleAlpha: 0.6,
+  /** Police d'une option du menu. */
+  optionFont: 'bold 32px "Segoe UI", Arial, sans-serif',
+  /** Flou de glow maximal du titre (shadowBlur). */
+  glowBlurMax: 30,
+  /** Fréquence de pulsation du glow des options (Hz). */
+  glowPulseHz: 1.2,
 } as const;
 
 /** Écran-titre. */

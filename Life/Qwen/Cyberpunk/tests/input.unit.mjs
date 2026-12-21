@@ -91,8 +91,15 @@ check('P1 punchHigh = KeyF', INPUT_MAP.p1.punchHigh.join() === 'KeyF');
 check('P2 punchHigh = Numpad1', INPUT_MAP.p2.punchHigh.join() === 'Numpad1');
 check('P2 rush = NumpadEnter (≠ Enter)', INPUT_MAP.p2.rush.join() === 'NumpadEnter');
 check('P1 rush = ShiftLeft+ShiftRight', INPUT_MAP.p1.rush.join() === 'ShiftLeft,ShiftRight');
-check('aucun code partagé entre P1 et P2',
-  Object.values(INPUT_MAP.p1).flat().every((c) => !Object.values(INPUT_MAP.p2).flat().includes(c)));
+// Les actions de menu (T-021) sont volontairement identiques pour P1 et P2
+// (un seul menu partagé) ; la séparation stricte ne s'applique qu'aux actions de combat.
+const fightActions = (map) => Object.entries(map)
+  .filter(([a]) => !a.startsWith('menu')).flatMap(([, codes]) => codes);
+check('aucun code de combat partagé entre P1 et P2',
+  fightActions(INPUT_MAP.p1).every((c) => !fightActions(INPUT_MAP.p2).includes(c)));
+check('actions de menu identiques pour P1 et P2',
+  ['menuUp', 'menuDown', 'menuConfirm', 'menuBack'].every((a) =>
+    INPUT_MAP.p1[a]?.join() === INPUT_MAP.p2[a]?.join()));
 check('PREVENT_DEFAULT_CODES contient Space, flèches, Shift, Numpad0..6, NumpadEnter',
   ['Space', 'ArrowLeft', 'ArrowUp', 'ShiftLeft', 'Numpad0', 'Numpad6', 'NumpadEnter']
     .every((c) => PREVENT_DEFAULT_CODES.has(c)));

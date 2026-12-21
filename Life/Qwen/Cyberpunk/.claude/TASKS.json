@@ -354,6 +354,79 @@
       "summary": "HUD.ts : classe HUD + type HudState (p1/p2 health, combo, timerSeconds, wins) — API pull sync(state)/update(dt)/render(ctx) + notifyFight/notifyKo/notifyPerfect/reset. Barres de vie gauche/droite miroir : dégradé néon (glow→accent, cache au 1er render), traîne de dégâts (ghost + délai + drain approach), flash blanc. Combo pop (easeOutBack) + fade propre. Timer ceil centré (rouge ≤ timerLowSeconds). Pips best-of-3 (ROUND.roundsToWin). Messages FIGHT!/K.O./PERFECT slot unique (pop + fade). GameConfig : section HUD as const ; Colors : PALETTE.hudTrack/hudGhost. tests/hud.unit.mjs (24 checks), script test:hud chaîné dans test. Non câblé (FightScene T-022). Validé 2026-12-21.",
       "plan": null,
       "review": "APPROVED"
+    },
+    {
+      "id": "T-021",
+      "title": "Scene + MenuScene",
+      "phase": 9,
+      "files": [
+        "src/scenes/MenuScene.ts",
+        "src/scenes/Scene.ts",
+        "src/main.ts",
+        "src/config/GameConfig.ts",
+        "src/config/Colors.ts",
+        "src/ui/InputMap.ts",
+        "tests/menu-scene.unit.mjs",
+        "tests/input.unit.mjs",
+        "tests/e2e.mjs",
+        "package.json"
+      ],
+      "depends_on": [
+        "T-005",
+        "T-018",
+        "T-019"
+      ],
+      "status": "DONE",
+      "summary": "MenuScene.ts : menu principal néon (titre pulsé/flottant, options Solo / 2 Joueurs / Options / Quitter, navigation circulaire clavier P1/P2, sélection scalée + glow magenta + chevron). Scene.ts inchangé. Transition FightScene par callbacks injectés MenuSceneOptions{onSelect,onQuit} (TODO T-022 dans main.ts). InputMap : actions menuUp/menuDown/menuConfirm/menuBack (mêmes codes P1/P2). GameConfig MENU + Colors menuIdle/menuSelected. main.ts : TitleScene derrière ?stickmen, sinon MenuScene avec AudioManager. tests/menu-scene.unit.mjs (script test:menu-scene), input.unit.mjs adapté, e2e waitUntil load (shadowBlur headless). npm test 1008 OK / 0 FAIL. Validé 2026-12-21.",
+      "plan": null,
+      "review": "APPROVED"
+    },
+    {
+      "id": "T-023",
+      "title": "Arène cyberpunk",
+      "phase": 9,
+      "files": [
+        "src/scenes/Arena.ts",
+        "src/config/GameConfig.ts",
+        "src/config/Colors.ts",
+        "tests/arena.unit.mjs",
+        "package.json"
+      ],
+      "depends_on": [
+        "T-018"
+      ],
+      "status": "DONE",
+      "summary": "Arena.ts : décor d'arène rendable pur (classe Arena) — ciel dégradé, skyline lointaine/proche seedée (mulberry32 ARENA.seed, fenêtres sous budget), panneaux holographiques clignotants (table pré-calculée), pluie de néon pool Float64Array, sol réfléchissant, horizon néon (seul shadowBlur) à groundY ; wrap positif, zéro allocation par frame. GameConfig ARENA + Colors arena*. tests/arena.unit.mjs (script test:arena). npm test 1020 OK / 0 FAIL. Validé 2026-12-21.",
+      "plan": null,
+      "review": "APPROVED"
+    },
+    {
+      "id": "T-022",
+      "title": "FightScene (intégration)",
+      "phase": 9,
+      "files": [
+        "src/scenes/FightScene.ts",
+        "src/main.ts",
+        "src/config/GameConfig.ts",
+        "src/scenes/MenuScene.ts",
+        "tests/fight-scene.unit.mjs",
+        "tests/e2e.mjs",
+        "package.json"
+      ],
+      "depends_on": [
+        "T-011",
+        "T-014",
+        "T-015",
+        "T-016",
+        "T-017",
+        "T-019",
+        "T-020",
+        "T-021"
+      ],
+      "status": "DONE",
+      "summary": "FightScene.ts : scène de combat (classe FightScene implements Scene) — 2 Fighter, CombatSystem, HUD, Arena, caméra parallaxe ; phases intro/fight/roundEnd/matchEnd ; HitEvent → ParticleSystem/ScreenShake/Flash/SFX ; victoire KO ou timer 0 (meilleur de ROUND.roundsToWin) ; onMatchEnd(MatchResult) une fois, onBack après FIGHT_SCENE.matchEndDelayFrames ; Échap → menu ; zéro allocation par frame ; GameConfig FIGHT_SCENE ; main.ts câble solo/twoPlayers ; correctif perf MenuScene (sprites néon offscreen) → e2e 60.2 fps ; tests/fight-scene.unit.mjs (33 assertions). npm test 1053 OK / 0 FAIL. Validé 2026-12-21.",
+      "plan": null,
+      "review": "APPROVED"
     }
   ]
 }

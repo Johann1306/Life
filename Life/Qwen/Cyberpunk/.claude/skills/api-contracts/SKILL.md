@@ -358,5 +358,92 @@ HUD de combat sans allocation par frame (gradients et styles néon pré-alloués
   `koFrames: 120`, `perfectFrames: 100`, + fraction d'entrée du message.
 - `Colors.ts` : `PALETTE.hudTrack` (fond de barre), `PALETTE.hudGhost` (traîne de dégâts).
 
+## src/scenes/MenuScene.ts (T-021)
+
+### Classe MenuScene
+- `constructor(ctx: CanvasRenderingContext2D, input: Input, options: MenuSceneOptions, audio: AudioManager | null = null)`
+  — `audio` optionnel (défaut `null`) ; SFX `menu_move` / `menu_select`, BGM `menu_theme`.
+- Implémente `Scene` : `enter()` (BGM menu, reset sélection), `exit()` (stop BGM),
+  `update(dt)` (lit `menuUp`/`menuDown`/`menuConfirm`/`menuBack` via l'`Input`),
+  `render(alpha)` (titre néon pulsé + options ; option sélectionnée scalée/glow magenta).
+- `type MenuItemId = 'solo' | 'twoPlayers' | 'options' | 'quit'` — ordre d'affichage fixe.
+- `interface MenuSceneOptions` : `onSelect(item: MenuItemId)` (menuConfirm),
+  `onQuit()` (menuBack / Échap). Le câblage vers FightScene est fait par l'appelant
+  (voir `src/main.ts`, TODO T-022).
+- Navigation circulaire, identique pour P1 et P2 (mêmes codes).
+- Perf (T-022) : en navigateur, les textes néon (titre + options) sont pré-rendus une
+  fois dans des canvas offscreen (`makeGlowSprite`, privé) puis composés via
+  `drawImage` — évite le `shadowBlur` par frame qui faisait chuter l'e2e sous 50 fps.
+  Sous node (tests), le tracé direct `shadowBlur` est conservé.
+
+### Constantes (src/config/GameConfig.ts, src/config/Colors.ts)
+- `MENU` (as const) : `titlePulseHz`, `titleBobPx`, `titleBobHz`, `optionsTop` (fraction
+  de la hauteur), `optionsGap`, `selectedScale`, `idleAlpha`, `optionFont`, `glowBlurMax`,
+  `glowPulseHz`.
+- `Colors.ts` : `PALETTE.menuIdle` (cyan, options non sélectionnées),
+  `PALETTE.menuSelected` (magenta, option sélectionnée).
+- `InputMap.ts` : actions `menuUp` (↑/W), `menuDown` (↓/S), `menuConfirm`
+  (Entrée/NumpadEntrée/Espace), `menuBack` (Échap) — mêmes codes pour P1 et P2.
+
+## src/scenes/Arena.ts (T-023)
+
+### Classe Arena
+Décor d'arène cyberpunk (rendable pur, pas une `Scene`) : ciel dégradé, skyline lointaine
+et proche (silhouettes seedées + fenêtres allumées), panneaux holographiques clignotants,
+pluie de néon (pool `Float64Array`), sol réfléchissant, ligne d'horizon néon à
+`PHYSICS.groundY`. Déterministe : PRNG `mulberry32(ARENA.seed)`, `reset()` rejoue l'état initial.
+Aucune allocation par frame, gradients créés une seule fois, un seul `shadowBlur` (horizon).
+
+- `constructor(ctx: CanvasRenderingContext2D)` — pré-alloue géométrie, pools et tables.
+- `update(dt: number, cameraX: number = 0): void` — fait défiler le décor (`scrollSpeed`),
+  la pluie (`rainSpeed`) et l'horloge de clignotement ; `cameraX` sert de décalage de parallaxe.
+- `render(parallaxX: number = 0): void` — dessine les couches de fond (à appeler AVANT
+  stickmen/HUD). Wrap positif `((v % w) + w) % w`.
+- `reset(): void` — réinitialise scroll/pluie/clignotement à l'état initial.
+
+### Constantes (src/config/GameConfig.ts, src/config/Colors.ts)
+- `ARENA` (as const) : `skylineFarCount`, `skylineNearCount`, `skylineMinHFrac`,
+  `skylineMaxHFrac`, `skylineMinWFrac`, `skylineMaxWFrac`, `skylineWindowBudget`,
+  `windowSize`, `panelCount`, `panelAlpha`, `rainCount`, `rainSpeed`, `rainLen`,
+  `floorStripeAlpha`, `flickerTableSize`, `flickerHz`, `flickerMin`, `scrollSpeed`,
+  `parallaxFar` (0.15), `parallaxMid` (0.3), `parallaxNear` (0.5), `seed`.
+- `Colors.ts` : `PALETTE.arenaSkyTop`, `arenaSkylineFar`, `arenaSkylineNear`,
+  `arenaHorizon`, `arenaFloorTop`, `arenaFloorGlow` (tons sombres, sous la bande des stickmen).
+
+## src/scenes/FightScene.ts (T-022)
+
+### Types
+- `type MatchResult = { winner: PlayerId | null; wins: readonly [number, number]; reason: 'ko' | 'timeout' }`
+  — `winner: null` si le match se termine sur un timer à égalité de points.
+- `interface FightSceneOptions` : `audio?: AudioManager` (optionnel),
+  `onMatchEnd?: (result: MatchResult) => void` (appelé exactement une fois, fin de match),
+  `onBack?: () => void` (Échap ou délai de fin de match écoulé ; au plus une fois).
+
+### Classe FightScene
+Scène principale de combat : instancie 2 `Fighter` (±`FIGHT_SCENE.startOffsetPx` du centre),
+un `CombatSystem`, un `HUD`, une `Arena` ; caméra parallaxe (lerp `FIGHT_SCENE.camLerp`,
+décalage borné `FIGHT_SCENE.camMaxOffset`, fourni à `Arena.render`). Phases internes
+`intro | fight | roundEnd | matchEnd` ; meilleur de `ROUND.roundsToWin` manches ;
+victoire par KO ou timer 0. Boucle : input → fighters → combat resolve (HitEvent →
+`ParticleSystem`, `ScreenShake`, `Flash`, SFX) → HUD (objet d'état réutilisé).
+Hitstop gère timer/particules mais pas shake/flash. Échap → `onBack` une fois puis gel.
+Zéro allocation par frame.
+
+- `constructor(ctx: CanvasRenderingContext2D, input: Input, options: FightSceneOptions = {})`
+- Implémente `Scene` : `enter()` (BGM combat, reset), `exit()` (stop BGM),
+  `update(dt: number)` (pas fixe, phases), `render(alpha: number)`.
+- Getters lecture seule (tests) : `combatants: readonly [Fighter, Fighter]`,
+  `currentPhase`, `winsScore: readonly [number, number]`, `timerFramesLeft: number`,
+  `currentRound: number`, `lastResult: MatchResult | null`, `isBackRequested: boolean`.
+
+### Constantes (src/config/GameConfig.ts)
+- `FIGHT_SCENE` (as const) : `camLerp` (0.1), `camMaxOffset` (120), `startOffsetPx` (160),
+  `matchEndDelayFrames` (120).
+
+### Câblage (src/main.ts)
+- MenuScene par défaut ; `onSelect('solo'|'twoPlayers')` → `FightScene`
+  (TODO T-024 : IA pour le mode solo) ; `onBack` → retour menu ;
+  `?stickmen` dans l'URL → TitleScene (legacy).
+
 ## À documenter ici (phases suivantes)
 ParticleSystem (`spawnBurst`), AIController.

@@ -34,10 +34,26 @@ export const PALETTE = {
   titleCyan: '#00f0ff',
   /** Rose néon du titre (hérité de l'écran-titre). */
   titlePink: '#ff2bd6',
+  /** Haut du ciel de l'arène (T-023), violet-noir. */
+  arenaSkyTop: '#0b0620',
+  /** Silhouette des immeubles lointains de l'arène (T-023). */
+  arenaSkylineFar: '#120a2e',
+  /** Silhouette des immeubles proches de l'arène (T-023). */
+  arenaSkylineNear: '#1c0f3d',
+  /** Ligne d'horizon du ciel de l'arène (T-023), violet sombre. */
+  arenaHorizon: '#1b1040',
+  /** Fond du sol réfléchissant de l'arène, premier plan (T-023). */
+  arenaFloorTop: '#0a0818',
+  /** Halo du sol réfléchissant près de l'horizon (T-023). */
+  arenaFloorGlow: '#1a0f33',
   /** Fond (rail) d'une barre de vie du HUD. */
   hudTrack: '#120820',
   /** Traîne de dégâts (ghost) d'une barre de vie du HUD. */
   hudGhost: '#5a1030',
+  /** Option de menu non sélectionnée (cyan atténué par alpha). */
+  menuIdle: '#00f0ff',
+  /** Option de menu sélectionnée (magenta néon, comme le titre). */
+  menuSelected: '#ff2bd6',
 } as const;
 
 /** Palette du joueur 1 : rouge-magenta. */

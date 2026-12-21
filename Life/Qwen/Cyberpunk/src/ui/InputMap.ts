@@ -5,7 +5,8 @@ export type PlayerId = 'p1' | 'p2';
 export type ActionId =
   | 'moveLeft' | 'moveRight' | 'jump' | 'crouch'
   | 'punchHigh' | 'punchLow' | 'kickHigh' | 'kickLow'
-  | 'blockHigh' | 'blockLow' | 'special' | 'rush';
+  | 'blockHigh' | 'blockLow' | 'special' | 'rush'
+  | 'menuUp' | 'menuDown' | 'menuConfirm' | 'menuBack';
 
 /**
  * Table centralisée des mappings touches → actions, indexée par joueur puis
@@ -27,6 +28,11 @@ export const INPUT_MAP: Readonly<Record<PlayerId, Readonly<Record<ActionId, read
     blockLow: ['KeyB'],
     special: ['Space'],
     rush: ['ShiftLeft', 'ShiftRight'],
+    // Actions de menu (T-021) : identiques pour P1 et P2 (un seul menu à la fois).
+    menuUp: ['ArrowUp', 'KeyW'],
+    menuDown: ['ArrowDown', 'KeyS'],
+    menuConfirm: ['Enter', 'NumpadEnter', 'Space'],
+    menuBack: ['Escape'],
   },
   p2: {
     moveLeft: ['ArrowLeft'],
@@ -41,6 +47,11 @@ export const INPUT_MAP: Readonly<Record<PlayerId, Readonly<Record<ActionId, read
     blockLow: ['Numpad6'],
     special: ['Numpad0'],
     rush: ['NumpadEnter'],
+    // Actions de menu (T-021) : identiques pour P1 et P2 (un seul menu à la fois).
+    menuUp: ['ArrowUp', 'KeyW'],
+    menuDown: ['ArrowDown', 'KeyS'],
+    menuConfirm: ['Enter', 'NumpadEnter', 'Space'],
+    menuBack: ['Escape'],
   },
 };
 

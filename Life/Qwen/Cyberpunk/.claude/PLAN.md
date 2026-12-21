@@ -293,26 +293,26 @@ endroit.)
 #### T-021 — Scene + MenuScene
 - **Fichier(s) cible(s)** : `src/scenes/Scene.ts`, `src/scenes/MenuScene.ts`
 - **Dépendances** : T-005, T-018, T-019
-- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
-- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Résumé de l'existant** : `Scene.ts` `{enter?, exit?, update(dt), render(alpha)}` suffisant (inchangé) ; TitleScene conservée derrière `?stickmen` ; NeonGlow drawNeonText/drawNeonLine ; AudioManager SFX menu_move/menu_select + BGM menu_theme ; InputMap sans actions menu ; aucun FightScene → transition par callbacks injectés.
+- **Plan d'implémentation** : `MenuScene` (MenuItemId, MenuSceneOptions{onSelect,onQuit}) naviguant via les nouvelles actions InputMap menuUp/menuDown/menuConfirm/menuBack (mêmes codes P1/P2) ; titre néon pulsé/flottant, option sélectionnée scalée + glow magenta + chevron ; styles et Y pré-alloués ; `MENU` dans GameConfig, `menuIdle`/`menuSelected` dans Colors ; `main.ts` choisit TitleScene (`?stickmen`) sinon MenuScene ; tests/menu-scene.unit.mjs.
 - **Critères d'acceptation** : interface Scene `{enter, exit, update, render}`. MenuScene : titre néon animé, options Solo / 2 Joueurs / Options / Quitter, navigation clavier, sélection avec glow. Transition vers FightScene. Échap revient au menu.
-- **Statut** : TODO
+- **Statut** : DONE (2026-12-21) (revue APPROVED ; nits corrigés : idleAlpha appliqué, `globalThis.location` dans main.ts ; Échap→menu à câbler dans FightScene T-022)
 
 #### T-022 — FightScene (intégration)
 - **Fichier(s) cible(s)** : `src/scenes/FightScene.ts`
 - **Dépendances** : T-011, T-014, T-015, T-016, T-017, T-019, T-020, T-021
-- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
-- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Résumé de l'existant** : NeonGlow (T-018) drawNeonLine/drawNeonText ; GameConfig ROUND {duration 99, roundsToWin 2}, FIGHTER.maxHealth 100 ; Fighter.health public, CombatSystem (resolve + HitEvent) ; HUD autonome ; Arena (T-023) ; ParticleSystem/ScreenShake/Flash ; AudioManager ; MenuScene (T-021) avec onSelect('solo'|'twoPlayers') ; pas de FightScene avant cette tâche.
+- **Plan d'implémentation** : classe `FightScene implements Scene` : 2 `Fighter` (±`FIGHT_SCENE.startOffsetPx`), `CombatSystem`, `HUD`, `Arena`, caméra parallaxe (lerp `camLerp`, bornée `camMaxOffset`) ; phases intro/fight/roundEnd/matchEnd ; boucle input → fighters → combat resolve (HitEvent → ParticleSystem, ScreenShake, Flash, SFX) → HUD (objet d'état réutilisé) ; victoire KO ou timer 0 (meilleur de `ROUND.roundsToWin`) ; `onMatchEnd(MatchResult)` appelé exactement une fois, `onBack` après `matchEndDelayFrames` ; Échap → onBack une seule fois puis gel ; zéro allocation par frame ; `FIGHT_SCENE` dans GameConfig ; câblage main.ts solo/twoPlayers → FightScene, onBack → menu ; tests/fight-scene.unit.mjs (33 assertions) ; correctif perf MenuScene (sprites néon offscreen cacheés) pour garder l'e2e à ~60 fps.
 - **Critères d'acceptation** : scène principale instanciant 2 fighters, CombatSystem, HUD, Arena, caméra. Boucle : input → fighter update → combat resolve → effects → HUD. Conditions de victoire (KO ou timer 0), passage à ResultScene.
-- **Statut** : TODO
+- **Statut** : DONE (2026-12-21) (revue APPROVED ; npm test 1053 OK / 0 FAIL ; e2e 60.2 fps)
 
 #### T-023 — Arène cyberpunk
 - **Fichier(s) cible(s)** : `src/scenes/Arena.ts`
 - **Dépendances** : T-018
-- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
-- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Résumé de l'existant** : aucun décor existant ; NeonGlow (drawNeonLine/drawNeonText), GameConfig RESOLUTION/PHYSICS.groundY/RENDER.glowBlur, Colors PALETTE ; stickmen dans la bande y ≈ 458..620+ ; pas de PRNG partagé (mulberry32 local à Arena).
+- **Plan d'implémentation** : classe `Arena` (rendable pur) : ciel dégradé + skyline lointaine/proche seedée (PRNG mulberry32 `ARENA.seed`, fenêtres sous budget), panneaux holographiques clignotants (table pré-calculée), pluie de néon pool `Float64Array` (2 passes stroke cyan/magenta), sol réfléchissant, horizon néon seul `shadowBlur` ; wrap positif, gradients créés une fois, zéro allocation par frame ; `ARENA` dans GameConfig, `arena*` dans Colors ; tests/arena.unit.mjs.
 - **Critères d'acceptation** : background en couches (parallaxe légère) : skyline néon, pluie de néon, panneaux holographiques, sol réfléchissant, ambiance sombre avec sources colorées. Animations mineures (clignotement, défilement lent). Coût de rendu < 1 ms par frame, aucun clipping avec les stickmen.
-- **Statut** : TODO
+- **Statut** : DONE (2026-12-21) (revue APPROVED ; npm test 1020 OK / 0 FAIL)
 
 ### Phase 10 — Solo et polish
 
