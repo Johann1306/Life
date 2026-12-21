@@ -120,6 +120,52 @@ code de la Phase 1 ; ne les changer ici qu'après avoir changé le code.
 - Getters `isPlaying`, `finished` — pour la future FSM (T-010).
 - Tunables dans `GameConfig.ANIMATION` : `transitionToAttack: 3`, `transitionToIdle: 8`, `defaultBlendFrames: 3`, `breathAmplitude: 0.02`, `breathPeriodHz: 0.4`.
 
+## src/entities/Fighter.ts
+- `type FighterState = 'IDLE' | 'WALK' | 'CROUCH' | 'JUMP' | 'ATTACK' | 'HITSTUN' | 'BLOCKSTUN' | 'RUSH' | 'KO'`.
+- `interface InputState` : `moveLeft, moveRight, jump, crouch, blockHigh, blockLow, special, rush` (booleans) ;
+  `const NEUTRAL_INPUT` : toutes à `false`.
+  **Front montant** : `jump`, `rush`, `special` agissent uniquement sur transition `false → true` entre deux
+  appels `applyInput` (Fighter mémorise `prevJump/prevRush/prevSpecial`) ; tenir une touche ne se répète pas
+  (pas de bunny-hop). `applyInput` doit être appelé une fois par frame simulée pour que le front soit fidèle.
+- `class Fighter` : `constructor(playerId: PlayerId, x: number, facing: 1 | -1)` ; champ public
+  `opponent: Fighter | null = null` (à câbler par le scene, les deux sens) ; champs `x, y, vx, vy, health`
+  (départ `FIGHTER.maxHealth`), `facing`, `blocking` (lecture seule : garde haute/basse tenue au sol).
+  Getters `state: FighterState`, `grounded: boolean` (`y >= PHYSICS.groundY`),
+  `isActionable: boolean` (IDLE/WALK/CROUCH).
+  Méthodes : `applyInput(input: InputState): void`, `update(dt: number): void`,
+  `takeHit(damage, knockback: {x, y}, hitstun: number): void`, `reset(): void` ;
+  `static resolvePushOut(a: Fighter, b: Fighter): void`.
+  Unités : `PHYSICS` en px et frames à 60 Hz ; `update(dt)` convertit `frames = dt * TIMING.fixedStepHz`.
+  Contrats : `applyInput` est ignoré en HITSTUN/BLOCKSTUN/KO ; saut impossible en CROUCH ;
+  bloquer ne crée PAS de BLOCKSTUN (simple drapeau `blocking`, T-01x) ; RUSH borné par un cooldown
+  (`STATE_TIMING.rush + rushInvuln`) ; facing se retourne seul vers `opponent` au sol en IDLE/WALK/CROUCH ;
+  friction appliquée seulement si pas de direction ni RUSH (`vx *= friction^frames`) ; `x` clampé dans
+  `[wallMargin, RESOLUTION.width - wallMargin]` ; atterrissage à `PHYSICS.groundY` (JUMP → WALK/IDLE).
+  `takeHit` : `health` plancher 0 ; convention knockback `vx = -knockback.x * facing` (x positif repousse
+  vers l'arrière) ; `knockback.y !== 0` fixe `vy` ; hitstun via `addState('HITSTUN', {duration: hitstun, next: 'IDLE'})`
+  avant `setState` ; `health <= 0` → KO (terminal, takeHit ultérieur = no-op) ; les `setState` sont différés
+  au prochain `update()` (cf. StateMachine). Re-hit pendant HITSTUN : durée rafraîchie via
+  `setState('HITSTUN', true)` (forcé) + `reset()` (frames=0) — pas de changement d'API StateMachine.
+  Contrôle aérien (`applyInput`, non grounded) : `dir !== 0` rapproche `vx` de
+  `dir * PHYSICS.walkSpeed * PHYSICS.airControl` sans jamais la dépasser ; `dir === 0` laisse `vx` intact
+  (seule l'`airFriction` de `update` l'atténue) → le knockback aérien n'est pas écrasé.
+  `resolvePushOut(a, b)` : si `|ax - bx| < PHYSICS.pushOutDistance`, chacun est poussé de
+  `(pushOutDistance - dist) * pushOutFactor` en sens opposé (égalité → selon `a.facing`), puis clampé aux murs.
+
+## src/entities/Stickman.ts
+- `class Stickman` : `constructor(fighter: Fighter, palette: FighterPalette)` ; `update(dt: number): void` ;
+  `render(ctx: CanvasRenderingContext2D): void`. Lit `fighter.state`, `fighter.blocking`, `fighter.facing`,
+  `fighter.x`, `fighter.y` à chaque `update`/`render` (ne les écrit jamais).
+- Contrat « zéro allocation par frame » : table `Record<FighterState, Clip>` gelée au chargement du module ;
+  `Animator` + `SkeletonStyle` + origine alloués au constructeur ; `Animator.play` uniquement sur changement
+  d'état logique ou de `blocking` ; `render` ne crée aucun objet (miroir via `translate(2x,0)+scale(-1,1)`).
+- Repère : hip à `fighter.y - 0.5 * RENDER.stickmanScale` ; pieds de la pose idle (y = +0.5) sur `fighter.y`.
+  `facing === -1` → miroir horizontal autour de `fighter.x`.
+- Garde : le Fighter n'atteint jamais BLOCKSTUN ; la pose de garde est déclenchée par `fighter.blocking`.
+  Le clip BLOCKSTUN existe dans la table mais n'est joué que si l'état FSM vaut réellement BLOCKSTUN.
+- `RENDER.stickmanScale` (px écran par unité logique) : échelle du stickman, distincte de `FIGHTER.scale`.
+- Démo navigateur : `TitleScene` instancie 2 Fighters + 2 Stickmen si l'URL porte `?stickmen`.
+
 ## src/config/GameConfig.ts
 Sections `as const` (lecture seule) : `RESOLUTION`, `TIMING` (dont `fixedDt`), `PHYSICS`,
 `FIGHTER`, `DEFAULT_MOVE_TIMING` / `HEAVY_MOVE_TIMING` / `LIGHT_MOVE_TIMING`, `DAMAGE`,

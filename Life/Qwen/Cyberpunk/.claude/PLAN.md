@@ -189,18 +189,24 @@ endroit.)
 #### T-010 — Entité Fighter (physique + état)
 - **Fichier(s) cible(s)** : `src/entities/Fighter.ts`
 - **Dépendances** : T-005, T-006
-- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
-- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Résumé de l'existant** : `GameConfig` exposait PHYSICS (gravity, friction, walkSpeed, jumpVelocity, pushOutDistance/Factor, groundY, wallMargin), FIGHTER.maxHealth, STATE_TIMING (hitstun, rush) ; `StateMachine<S>` générique (setState différé) ; `PlayerId` dans `ui/InputMap`. Aucun Fighter.
+- **Plan d'implémentation** : `src/entities/Fighter.ts` (FighterState, InputState, NEUTRAL_INPUT, class Fighter : FSM 9 états, auto-face, friction/gravité, push-out statique) ; tunables ajoutés à GameConfig (PHYSICS.airControl, PHYSICS.rushSpeed, STATE_TIMING.attackPlaceholder, STATE_TIMING.blockstunBase) ; `tests/fighter.unit.mjs` + script `test:fighter`.
 - **Critères d'acceptation** : Fighter avec position, vélocité, facing (±1), santé 100, FSM (IDLE/WALK/CROUCH/JUMP/ATTACK/HITSTUN/BLOCKSTUN/RUSH/KO), gravité, friction. Méthodes `applyInput(inputState)`, `update(dt)`, `takeHit(damage, knockback, hitstun)`. Marche, saut, chute, knockback fonctionnels. Collision horizontale entre les deux fighters (push-out).
-- **Statut** : TODO
+- **Résumé réel** : Fighter implémenté (tsc strict OK, `tests/fighter.unit.mjs` PASS : marche, saut/atterrissage, knockback/hitstun, KO, push-out + murs, facing auto, crouch, rush cooldown, reset). Knockback : `vx = -knockback.x * facing`. BLOCKSTUN déclaré mais jamais déclenché en T-010 (drapeau `blocking` seul). Corrections post-revue : (1) contrôle aérien ne met plus `vx` à 0 quand `dir === 0` (knockback/airFriction préservés, cible `walkSpeed * airControl` jamais dépassée) ; (2) `jump/rush/special` déclenchés sur front montant uniquement (`prevJump/prevRush/prevSpecial`, plus de bunny-hop en tenant saut) ; (3) re-hit pendant HITSTUN rafraîchit la durée (`setState('HITSTUN', true)` + `reset()`, sans changer l'API StateMachine).
+- **Statut** : DONE (tests unitaires ; validation navigateur à la T-011)
 
 #### T-011 — Rendu du stickman combattant
 - **Fichier(s) cible(s)** : `src/entities/Stickman.ts`
 - **Dépendances** : T-007, T-009, T-010
-- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
-- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Résumé de l'existant** : `Fighter` expose `state` (9 états FSM), `blocking`, `facing`, `x`, `y`.
+  `Animator` (play/update/currentPose, respiration sur tête/cou/épaules), `drawSkeleton(ctx, joints, style)`
+  (glow additif + trait, save/restore propre), `SkeletonStyle` (`glowBlur` optionnel), `FIGHTER_PALETTES`.
+- **Plan d'implémentation** : `RENDER.stickmanScale: 90` ; `src/entities/Stickman.ts` (table de clips gelée au
+  chargement, Animator/style pré-alloués, `play` sur changement d'état ou de garde, miroir par transformation
+  du contexte, hip à `y - 0.5*scale`) ; hook `?stickmen` dans `TitleScene` (2 fighters, input cyclique) ;
+  `tests/stickman.unit.mjs` (script `test:stickman` dans la chaîne `test`).
 - **Critères d'acceptation** : deux stickmen visibles, un rouge-magenta et un cyan-jaune, avec glow, positions et poses reflétant l'état Fighter. Le rendu se rafraîchit à chaque frame sans allocation excessive.
-- **Statut** : TODO
+- **Statut** : DONE (tsc --noEmit OK ; npm test : unit + e2e PASS)
 
 ### Phase 5 — Combat
 

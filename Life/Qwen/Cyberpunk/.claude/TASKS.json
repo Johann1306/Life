@@ -154,6 +154,31 @@
       "summary": "Animator : classe avec play(clip, durationSec, loop, speed), playBlend(...frames), update(dt), currentPose() (buffer stable), getters isPlaying/finished. Blend N frames (easeInOutQuad), respiration procedurale sur head/neck/shoulderL/shoulderR, tunables dans GameConfig.ANIMATION (transitionToAttack 3, transitionToIdle 8, defaultBlendFrames 3, breathAmplitude 0.02, breathPeriodHz 0.4). tests/animator.unit.mjs (26 assertions), script test:animator. Validé 2026-12-20.",
       "plan": null,
       "review": "APPROVED (nits non bloquants : tSec cumule indefiniment, update avant play non documente, respiration testee partiellement, atomicite des throws non assertee)"
+    },
+    {
+      "id": "T-010",
+      "title": "Entité Fighter",
+      "files": [
+        "src/entities/Fighter.ts",
+        "src/config/GameConfig.ts",
+        "tests/fighter.unit.mjs",
+        "package.json"
+      ],
+      "depends_on": [
+        "T-005",
+        "T-006"
+      ],
+      "status": "DONE",
+      "summary": "Fighter : position, vx, facing ±1, health, FSM 9 états (IDLE/WALK/CROUCH/JUMP/ATTACK placeholder/HITSTUN/BLOCKSTUN/RUSH/KO), gravité/friction (px/frame × dt*60), applyInput (jump/rush/special front montant), takeHit (vx=-kb.x*facing, hitstun rafraîchi), orientation auto, resolvePushOut statique. Tunables : PHYSICS.airControl/rushSpeed, STATE_TIMING.attackPlaceholder/blockstunBase. tests/fighter.unit.mjs, script test:fighter.",
+      "plan": null,
+      "review": "REJECTED→corrigé : contrôle aérien écrasait vx (knockback aérien mort), saut bunny-hop en maintenant la touche, hitstun non rafraîchi en combo. Les 3 corrigés + tests 12-14."
+    },
+    {
+      "id": "T-011",
+      "title": "Rendu du stickman combattant (src/entities/Stickman.ts)",
+      "phase": 4,
+      "status": "DONE",
+      "review": "REJECTED→corrigé (garde morte, pieds accroupis hors sol, tests vacuous)→APPROVED"
     }
   ]
 }

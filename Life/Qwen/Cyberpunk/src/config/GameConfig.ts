@@ -44,6 +44,10 @@ export const PHYSICS = {
   pushOutDistance: 60,
   /** Facteur de correction du push-out (0..1). */
   pushOutFactor: 0.5,
+  /** Fraction de la marche appliquée en l'air (contrôle aérien). */
+  airControl: 0.6,
+  /** Vitesse d'un rush (dash avant) px/frame. */
+  rushSpeed: 12,
   /** Ordonnée du sol px. */
   groundY: 620,
   /** Murs latéraux px. */
@@ -123,6 +127,10 @@ export const STATE_TIMING = {
   rush: 14,
   /** Frames d'invulnérabilité après un rush. */
   rushInvuln: 6,
+  /** Durée de l'état ATTACK tant qu'aucun move n'est défini (placeholder T-012). */
+  attackPlaceholder: 20,
+  /** Blockstun de base en frames (avant multiplicateur). */
+  blockstunBase: 12,
 } as const;
 
 /** Transitions et procédural de l'Animator (frames à 60 Hz). */
@@ -201,6 +209,8 @@ export const RENDER = {
   glowBlur: 24,
   /** Épaisseur des os du stickman. */
   limbWidth: 4,
+  /** Échelle du stickman : px écran par unité logique (1 unité ≈ 1 m). */
+  stickmanScale: 90,
   /** Taille de police du titre. */
   titleFont: 'bold 72px "Segoe UI", Arial, sans-serif',
   /** Taille de police de l'UI. */

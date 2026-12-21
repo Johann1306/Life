@@ -19,6 +19,11 @@ un seul clavier. Résolution logique 1280×720, physique à pas fixe 60 Hz.
 | `npm run preview` | sert le build de prod |
 | `npm test` | tests unitaires (`tests/math.unit.mjs`) + e2e headless (`tests/e2e.mjs`) |
 
+> **Ne pas ouvrir `index.html` en double-cliquant (`file://`)** : c'est le template source de Vite
+> (il référence `/src/main.ts`, un fichier TypeScript non compilé). Les modules ES sont bloqués par
+> la politique CORS des navigateurs sur `file://`. Lancer le jeu via `npm run dev`
+> (http://localhost:5173) ou `npm run build && npm run preview`.
+
 ## Structure
 
 ```
