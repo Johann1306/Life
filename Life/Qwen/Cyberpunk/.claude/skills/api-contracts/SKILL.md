@@ -266,6 +266,30 @@ Classe DOM-free, Node-importable.
 - Drop : impact non bloqué → `onHit()` ; expiration du record d'attaque sans hit (`hitDone` false) → `onDrop()` ; timeout `COMBO.comboTimeout` frames sans impact → `onDrop()` ; `f` en HITSTUN/KO → `onDrop()`.
 - `reset()` remet aussi les compteurs.
 
+## src/effects/NeonGlow.ts (T-018)
+Helpers de dessin néon à double passe (halo : `globalCompositeOperation='lighter'` +
+`shadowColor=glow` + `shadowBlur` flou ; core : `'source-over'` + `shadowBlur=0`).
+Exports nommés, `ctx` passé en argument (jamais stocké), aucune allocation par frame,
+aucun littéral couleur (tout vient de l'appelant / `Colors.ts`).
+- `type NeonStyle = { readonly glow: string; readonly core: string; readonly blur?: number;
+  readonly width?: number; readonly font?: string; readonly align?: CanvasTextAlign;
+  readonly baseline?: CanvasTextBaseline }` — `glow` colore le halo, `core` le trait/texte net.
+  Optionnels lus via `??` (compatible `exactOptionalPropertyTypes`) : `blur` défaut
+  `RENDER.glowBlur` (lignes/cercles) ou `NEON.textBlur` (texte) ; `width` défaut
+  `RENDER.limbWidth` (le halo vaut `width × NEON.haloWidthMultiplier`) ; `font` défaut
+  `RENDER.uiFont` ; `align`/`baseline` défauts `'center'`/`'middle'`.
+- `drawNeonLine(ctx, x1, y1, x2, y2, style): void` — `lineCap/lineJoin='round'`,
+  un seul `beginPath` (moveTo/lineTo), deux `stroke()` (halo puis core) sur le même chemin.
+- `drawNeonCircle(ctx, cx, cy, r, style): void` — un `beginPath` + un `arc(cx,cy,r,0,2π)`,
+  deux `stroke()`, **aucun `fill()`** : le disque reste transparent (contrat).
+- `drawNeonText(ctx, text, x, y, style): void` — deux `fillText` aux mêmes coordonnées
+  (halo puis core) ; police/alignement/baseline posés avant le halo.
+Chaque helper fait un `save()`/`restore()` équilibré : le contexte est restauré à l'état
+précédent (composite, styles, lineWidth, shadow, police, alignements, alpha).
+
+## src/config/GameConfig.ts — section NEON (T-018)
+- `NEON = { haloWidthMultiplier: 1.6, textBlur: 12 } as const` — multiplicateur
+  d'épaisseur du halo par rapport au core ; flou (shadowBlur) par défaut du texte néon.
+
 ## À documenter ici (phases suivantes)
-ParticleSystem (`spawnBurst`),
-NeonGlow (`drawNeonLine/Circle/Text`), AudioManager, HUD, AIController.
+ParticleSystem (`spawnBurst`), AudioManager, HUD, AIController.

@@ -254,6 +254,65 @@
       "summary": "GameConfig : COMBO {cancelRecoveryFrames 6, comboTimeout 90, groundHitstun 8}. MoveSet : getComboFinisher(id, variant) — A = MOVES[id] (launcher), B = move dérivé mémorisé et figé (hitstun COMBO.groundHitstun, knockback nul). src/combat/Combo.ts : ComboTracker (count, canCancel [startup, startup+active+cancelRecoveryFrames), onHit/onDrop/update timeout/reset). CombatSystem : cancel sur front montant pendant un ATTACK (tryCancel, cancelInto filtré par préfixe du bouton, 2 cibles → direction avant=A/sinon B), comboCountOf(f), drop sur whiff/timeout/HITSTUN/KO, onHit sur impact non bloqué. Fighter.startAttack : fsm.reset() si déjà ATTACK (re-entrée synchrone). tests/combo.unit.mjs, script test:combo ajouté à npm test.",
       "plan": null,
       "review": null
+    },
+    {
+      "id": "T-016",
+      "title": "Système de particules",
+      "phase": 6,
+      "files": [
+        "src/effects/ParticleSystem.ts",
+        "src/config/GameConfig.ts",
+        "tests/particles.unit.mjs",
+        "package.json"
+      ],
+      "depends_on": [
+        "T-002",
+        "T-003"
+      ],
+      "status": "DONE",
+      "summary": "src/effects/ParticleSystem.ts : pool fixe 500 préalloué, recyclage circulaire, swap-remove ; types spark/trail/ring/text/dust ; spawnBurst(x,y,config) + helpers spawnSparks/spawnRing/spawnText/spawnDust/spawnTrail ; update(dtSec) converti une fois via TIMING.fixedStepHz ; render(ctx) additive 'lighter', glow halo+core sans shadowBlur. GameConfig.PARTICLES +12 tunables (max 500, drag 0.92, ring/text/dust...). tests/particles.unit.mjs (24 assertions), script test:particles. Validé 2026-12-21.",
+      "plan": null,
+      "review": "APPROVED (nits non bloquants : réassignations redondantes spawnOne, tunables life/lifeVariance/trailSpawnEvery non consommés)"
+    },
+    {
+      "id": "T-017",
+      "title": "Screen shake et flash",
+      "phase": 6,
+      "files": [
+        "src/effects/ScreenShake.ts",
+        "src/effects/Flash.ts",
+        "src/effects/HeavyHit.ts",
+        "src/config/GameConfig.ts",
+        "tests/shake-flash.unit.mjs",
+        "package.json"
+      ],
+      "depends_on": [
+        "T-004"
+      ],
+      "status": "DONE",
+      "summary": "ScreenShake : trigger(intensityPx) conserve max(amp), update() sans paramètre (décroissance par frame × shakeDecay 0.85, kill 0.5px), getOffsetX/Y scalaires via randRange, reset, getter amplitude. Flash : trigger(color, frames) remplace l'état, update() alpha×=0.8/frame, render(ctx) fillRect plein écran si alpha>0, reset. HeavyHit.ts : isHeavyHit(damage, blocked) = !blocked && damage >= DAMAGE.heavy (pas de shake sur légers/blocks). GameConfig : section SCREEN_FX (shakeMinPx 4, shakeMaxPx 8, decay, kill, flashHeavyFrames 3, flashDamageFrames 2, flashMaxAlpha 0.6, heavyDamageThreshold). Pas de câblage scène (pas de scène de combat). tests/shake-flash.unit.mjs (26 assertions), script test:shake-flash. Validé 2026-12-21.",
+      "plan": null,
+      "review": "APPROVED"
+    },
+    {
+      "id": "T-018",
+      "title": "Glow néon cyberpunk",
+      "phase": 6,
+      "files": [
+        "src/effects/NeonGlow.ts",
+        "src/config/GameConfig.ts",
+        "tests/neon-glow.unit.mjs",
+        "package.json",
+        ".claude/skills/api-contracts/SKILL.md"
+      ],
+      "depends_on": [
+        "T-003",
+        "T-016"
+      ],
+      "status": "DONE",
+      "summary": "NeonGlow.ts : type NeonStyle (glow/core + options blur/width/font/align/baseline) et helpers drawNeonLine, drawNeonCircle, drawNeonText — halo (lighter + shadowBlur) puis core (source-over, blur 0), save/restore équilibré, zéro allocation par frame. GameConfig : section NEON (haloWidthMultiplier 1.6, textBlur 12). tests/neon-glow.unit.mjs (28 assertions), script test:neon-glow. api-contracts documenté. Pas de câblage HUD/stickman (tâches ultérieures T-020/T-021). Validé 2026-12-21.",
+      "plan": null,
+      "review": "APPROVED"
     }
   ]
 }

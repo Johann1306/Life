@@ -250,7 +250,7 @@ endroit.)
 - **Résumé de l'existant** : _(à remplir par l'Explorateur)_
 - **Plan d'implémentation** : _(à remplir par le Planificateur)_
 - **Critères d'acceptation** : pool de 500 particules max. Types : spark (impact), trail (mouvement), ring (explosion), text (compteur combo), dust (atterrissage). API `spawnBurst(x, y, config)`. Update + render avec additive blending. 60 fps maintenu avec 300 particules actives.
-- **Statut** : TODO
+- **Statut** : DONE (2026-12-21)
 
 #### T-017 — Screen shake et flash
 - **Fichier(s) cible(s)** : `src/effects/ScreenShake.ts`, `src/effects/Flash.ts`
@@ -258,7 +258,7 @@ endroit.)
 - **Résumé de l'existant** : _(à remplir par l'Explorateur)_
 - **Plan d'implémentation** : _(à remplir par le Planificateur)_
 - **Critères d'acceptation** : shake = intensité + décroissance exponentielle, appliqué à la caméra. Flash = overlay coloré bref (blanc sur impact lourd, rouge sur dégât). Impact frames = freeze visuel court sur coups lourds. Chaque coup lourd déclenche shake 4–8 px et flash blanc 2–3 frames. Pas de shake sur coups légers ni blocks.
-- **Statut** : TODO
+- **Statut** : DONE (2026-12-21)
 
 #### T-018 — Glow néon cyberpunk
 - **Fichier(s) cible(s)** : `src/effects/NeonGlow.ts`
@@ -266,7 +266,7 @@ endroit.)
 - **Résumé de l'existant** : _(à remplir par l'Explorateur)_
 - **Plan d'implémentation** : _(à remplir par le Planificateur)_
 - **Critères d'acceptation** : helpers `drawNeonLine`, `drawNeonCircle`, `drawNeonText`, avec `shadowBlur` + composite `lighter` + double passe (halo + core). Palette cohérente avec Colors.ts. Le stickman a un halo néon crédible, les particules brillent, le HUD a un glow.
-- **Statut** : TODO
+- **Statut** : DONE (2026-12-21)
 
 ### Phase 7 — Audio
 

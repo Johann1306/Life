@@ -195,6 +195,54 @@ export const PARTICLES = {
   life: 30,
   /** Variation de durée de vie en frames (±). */
   lifeVariance: 15,
+  /** Nombre maximal de particules vivantes simultanées (pool pré-alloué). */
+  max: 500,
+  /** Frames entre deux particules de type trail (mouvement) émises. */
+  trailSpawnEvery: 3,
+  /** Durée de vie d'une particule trail en frames. */
+  trailLife: 12,
+  /** Croissance du rayon d'un ring par frame px/frame. */
+  ringExpand: 6,
+  /** Épaisseur du trait d'un ring px. */
+  ringWidth: 3,
+  /** Durée de vie d'un ring en frames. */
+  ringLife: 18,
+  /** Vitesse de remontée d'un texte de combo px/frame. */
+  textRise: 1.2,
+  /** Durée de vie d'un texte de combo en frames. */
+  textLife: 40,
+  /** Nombre de particules dust par atterrissage. */
+  dustCount: 8,
+  /** Vitesse horizontale max d'une particule dust px/frame. */
+  dustSpread: 3,
+  /** Durée de vie d'une particule dust en frames. */
+  dustLife: 20,
+  /** Multiplicateur de vélocité par frame (freinement de l'air sur les particules). */
+  drag: 0.92,
+} as const;
+
+/** Retours d'impact écran (T-017) : screen shake caméra + flash overlay. */
+export const SCREEN_FX = {
+  /** Amplitude minimale du shake sur coup lourd px. */
+  shakeMinPx: 4,
+  /** Amplitude maximale du shake sur coup lourd px. */
+  shakeMaxPx: 8,
+  /** Multiplicateur de décroissance de l'amplitude par frame. */
+  shakeDecay: 0.85,
+  /** En dessous de cette amplitude, le shake est éteint px. */
+  shakeKillPx: 0.5,
+  /** Frames de flash blanc sur impact lourd. */
+  flashHeavyFrames: 3,
+  /** Frames de flash rouge sur dégât. */
+  flashDamageFrames: 2,
+  /** Multiplicateur de décroissance de l'alpha du flash par frame. */
+  flashDecay: 0.8,
+  /** En dessous de cet alpha, le flash est éteint. */
+  flashKillAlpha: 0.02,
+  /** Alpha maximal de l'overlay de flash (0..1). */
+  flashMaxAlpha: 0.6,
+  /** Dégâts à partir desquels un coup compte comme « lourd ». */
+  heavyDamageThreshold: DAMAGE.heavy,
 } as const;
 
 /** Règles du round. */
@@ -233,6 +281,14 @@ export const RENDER = {
   titleFont: 'bold 72px "Segoe UI", Arial, sans-serif',
   /** Taille de police de l'UI. */
   uiFont: 'bold 28px "Segoe UI", Arial, sans-serif',
+} as const;
+
+/** Constantes du glow néon (T-018, helpers `NeonGlow.ts`). */
+export const NEON = {
+  /** Multiplicateur d'épaisseur du halo par rapport au core (lignes/cercles). */
+  haloWidthMultiplier: 1.6,
+  /** Flou du halo de texte par défaut (shadowBlur). */
+  textBlur: 12,
 } as const;
 
 /** Écran-titre. */
