@@ -22,6 +22,15 @@
             "command": "echo Planner finished. Next: coder for the same micro-task."
           }
         ]
+      },
+      {
+        "matcher": "reviewer",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "echo Reviewer finished. Next: visual-tester to verify the rendering (screenshots). If REJECTED, send fix_request back to coder."
+          }
+        ]
       }
     ]
   }

@@ -45,3 +45,10 @@ FPS ~60 ; (5) serveur dev `vite` chargé sans erreur.
 - Ajouter le nouveau test unitaire à `npm test` en éditant le script `test` de `package.json`
   (uniquement si la tâche le prévoit) et le référencer dans `.claude/TASKS.json`.
 - Critère d'acceptation d'une tâche = au moins une assertion e2e correspondante.
+
+## tests/visual-capture.mjs (boucle visuelle, agent visual-tester)
+- Lance build prod + `vite preview`, navigateur headless, captures PNG dans `tests/reports/visual/`.
+- `--times 500,1500,3000` (instants ms, pour analyser une animation), `--keys "d,w,ArrowUp"`
+  (entrées simulées, une capture après chacune), `--hold 300`, `--no-build`, `--out dossier`.
+- Écrit `report.json` (consoleErrors, pageErrors, captures) ; exit 0 si propre.
+- Utilisé par l'agent `visual-tester` : APPROVED, ou REJECTED + `fix_request` renvoyé au coder.
