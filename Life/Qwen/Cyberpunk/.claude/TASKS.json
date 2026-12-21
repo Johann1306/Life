@@ -334,6 +334,26 @@
       "summary": "AudioManager.ts : classe AudioManager (backend injecté, init idempotent, unlock/resume autoplay, playSfx pool round-robin AUDIO.sfxPoolSize par nom, playBgm/stopBgm avec fondu, volumes master/sfx/bgm clampés [0,1] NaN→0 avec propagation master×bus, activeSfxVoices, dispose idempotent) ; fabriques createAudioManager() (null si Web Audio absent) et createAudioManagerWith(). WebAudioBackend.ts : contexte lazy, synthèse procédurale des 14 SFX + 2 BGM (buffers PCM cachés par nom, pas d'assets externes). GameConfig : AUDIO étendu (sfx, bgm, sampleRate, sfxPoolSize, sfxFadeSeconds, bgmFadeSeconds) + SFX_NAMES/BGM_NAMES as const. tests/audio.unit.mjs (43 checks), script test:audio chaîné dans test. api-contracts documenté. src/main.ts non câblé (tâche ultérieure). Validé 2026-12-21.",
       "plan": null,
       "review": "APPROVED"
+    },
+    {
+      "id": "T-020",
+      "title": "HUD combat",
+      "phase": 8,
+      "files": [
+        "src/ui/HUD.ts",
+        "src/config/GameConfig.ts",
+        "src/config/Colors.ts",
+        "tests/hud.unit.mjs",
+        "package.json"
+      ],
+      "depends_on": [
+        "T-015",
+        "T-018"
+      ],
+      "status": "DONE",
+      "summary": "HUD.ts : classe HUD + type HudState (p1/p2 health, combo, timerSeconds, wins) — API pull sync(state)/update(dt)/render(ctx) + notifyFight/notifyKo/notifyPerfect/reset. Barres de vie gauche/droite miroir : dégradé néon (glow→accent, cache au 1er render), traîne de dégâts (ghost + délai + drain approach), flash blanc. Combo pop (easeOutBack) + fade propre. Timer ceil centré (rouge ≤ timerLowSeconds). Pips best-of-3 (ROUND.roundsToWin). Messages FIGHT!/K.O./PERFECT slot unique (pop + fade). GameConfig : section HUD as const ; Colors : PALETTE.hudTrack/hudGhost. tests/hud.unit.mjs (24 checks), script test:hud chaîné dans test. Non câblé (FightScene T-022). Validé 2026-12-21.",
+      "plan": null,
+      "review": "APPROVED"
     }
   ]
 }

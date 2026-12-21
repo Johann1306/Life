@@ -313,6 +313,50 @@ export const NEON = {
   textBlur: 12,
 } as const;
 
+/** Réglages du HUD de combat (T-020) : barres de vie, timer, pips, combo, messages. */
+export const HUD = {
+  /** Largeur d'une barre de vie px. */
+  barWidth: 480,
+  /** Hauteur d'une barre de vie px. */
+  barHeight: 28,
+  /** Marge extérieure des barres (bord canvas → barre) px. */
+  barMargin: 40,
+  /** Ordonnée du bord haut des barres px. */
+  barTop: 36,
+  /** Frames d'attente avant que la traîne de dégâts (ghost) ne se referme. */
+  ghostDelayFrames: 20,
+  /** Vitesse de refermeture de la traîne de dégâts px de vie par seconde. */
+  ghostDrainPerSecond: 80,
+  /** Frames de flash blanc de la barre après un dégât. */
+  flashFrames: 6,
+  /** Frames de scale pop (easeOutBack) à l'incrémentation du compteur de combo. */
+  comboPopFrames: 8,
+  /** Frames de fondu du compteur de combo après son retour à 0. */
+  comboFadeFrames: 14,
+  /** Décalage vertical du texte de combo sous sa barre px. */
+  comboOffsetY: 44,
+  /** Police du timer central. */
+  timerFont: 'bold 52px "Segoe UI", Arial, sans-serif',
+  /** En dessous (ou égal) de cette valeur de secondes, le timer passe en rouge. */
+  timerLowSeconds: 10,
+  /** Rayon (demi-diagonale) d'un pip de manche px. */
+  pipRadius: 7,
+  /** Écart entre deux pips px. */
+  pipGap: 10,
+  /** Durée du message FIGHT! en frames. */
+  fightFrames: 75,
+  /** Durée du message K.O. en frames. */
+  koFrames: 120,
+  /** Durée du message PERFECT en frames. */
+  perfectFrames: 100,
+  /** Fraction de la durée totale occupée par l'entrée (scale pop) du message. */
+  msgPopFraction: 0.2,
+  /** Fraction de la durée totale occupée par la sortie (fondu) du message. */
+  msgFadeFraction: 0.25,
+  /** Ordonnée du message central, fraction de RESOLUTION.height. */
+  msgY: 0.4,
+} as const;
+
 /** Écran-titre. */
 export const UI = {
   titleText: 'Cyberpunk Stickman Fighters',

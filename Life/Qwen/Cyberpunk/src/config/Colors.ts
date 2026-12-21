@@ -34,6 +34,10 @@ export const PALETTE = {
   titleCyan: '#00f0ff',
   /** Rose néon du titre (hérité de l'écran-titre). */
   titlePink: '#ff2bd6',
+  /** Fond (rail) d'une barre de vie du HUD. */
+  hudTrack: '#120820',
+  /** Traîne de dégâts (ghost) d'une barre de vie du HUD. */
+  hudGhost: '#5a1030',
 } as const;
 
 /** Palette du joueur 1 : rouge-magenta. */

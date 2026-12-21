@@ -331,5 +331,32 @@ hors navigateur ; `createAudioManager()` renvoie `null` si Web Audio indisponibl
   `synthesizeSfx(name): Float32Array`, `synthesizeBgm(name): Float32Array`,
   `class WebAudioBackend implements AudioBackend` (lazy context, `webkitAudioContext`).
 
+## src/ui/HUD.ts — HUD (T-020)
+HUD de combat sans allocation par frame (gradients et styles néon pré-alloués).
+
+### Types
+- `HudState` — état instantané fourni par l'appelant chaque frame :
+  `p1Health`, `p2Health`, `p1Combo`, `p2Combo`, `timerSeconds`, `p1Wins`, `p2Wins` (nombres).
+
+### Classe HUD
+- `sync(state: HudState): void` — pull de l'état ; déclenche les animations
+  (traîne de dégâts, flash, pop de combo) uniquement quand une valeur change.
+- `update(dt: number): void` — `dt` en secondes ; anime barres, combos, timer, pips, message.
+- `render(ctx: CanvasRenderingContext2D): void` — dessine barres miroir (P1 ancrée à
+  gauche, P2 ancrée à droite), timer central (rouge ≤ `HUD.timerLowSeconds`), pips
+  best-of-3, compteur de combo et message central éventuel.
+- `notifyFight()` / `notifyKo()` / `notifyPerfect(): void` — déclenchent le message
+  central correspondant (un seul à la fois, le dernier gagne).
+- `reset(): void` — ghost = `FIGHTER.maxHealth`, combos et message purgés ; ne réinitialise
+  ni `wins` ni le timer (l'appelant les re-synchronise via `sync`).
+
+### Constantes (src/config/GameConfig.ts)
+- `HUD` (as const) : `barWidth: 480`, `barHeight: 28`, `barMargin: 40`, `barTop: 36`,
+  `ghostDelayFrames: 20`, `ghostDrainPerSecond: 80`, `flashFrames: 6`,
+  `comboPopFrames: 8`, `comboFadeFrames: 14`, `comboOffsetY: 44`, `timerFont`,
+  `timerLowSeconds: 10`, `pipRadius: 7`, `pipGap: 10`, `fightFrames: 75`,
+  `koFrames: 120`, `perfectFrames: 100`, + fraction d'entrée du message.
+- `Colors.ts` : `PALETTE.hudTrack` (fond de barre), `PALETTE.hudGhost` (traîne de dégâts).
+
 ## À documenter ici (phases suivantes)
-ParticleSystem (`spawnBurst`), HUD, AIController.
+ParticleSystem (`spawnBurst`), AIController.

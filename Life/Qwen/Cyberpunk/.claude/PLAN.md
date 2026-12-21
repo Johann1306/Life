@@ -283,10 +283,10 @@ endroit.)
 #### T-020 — HUD combat
 - **Fichier(s) cible(s)** : `src/ui/HUD.ts`
 - **Dépendances** : T-015, T-018
-- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
-- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Résumé de l'existant** : NeonGlow (T-018) drawNeonLine/drawNeonText + NeonStyle ; Math clamp/lerp/easeOutBack/approach ; GameConfig ROUND {duration 99, roundsToWin 2} inutilisé, FIGHTER.maxHealth 100, COMBO.comboTimeout 90 ; Fighter.health public, CombatSystem.comboCountOf ; aucun FightScene (T-022) : HUD autonome, testable headless.
+- **Plan d'implémentation** : pull sync(HudState) avec détection de changement + push notifyX pour les messages discrets ; update(dt) en secondes ; état pré-alloué au constructeur (BarState ghost delayed+drain, ComboState pop/fade, slot message unique) ; dégradés cacheés au 1er render ; section GameConfig HUD + PALETTE.hudTrack/hudGhost ; tests/hud.unit.mjs + script test:hud.
 - **Critères d'acceptation** : barres de vie gauche/droite avec dégradé néon et animation de perte progressive, compteur de combo, timer de round, indicateur de round (best of 3), messages « FIGHT! », « K.O. », « PERFECT ». La vie décrémente avec effet visuel, le combo counter apparaît et disparaît proprement, le timer décompte.
-- **Statut** : TODO
+- **Statut** : DONE (2026-12-21)
 
 ### Phase 9 — Scènes
 
