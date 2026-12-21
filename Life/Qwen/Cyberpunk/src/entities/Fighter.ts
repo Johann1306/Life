@@ -20,9 +20,11 @@
  * `applyInput`), donc tenir une touche ne déclenche qu'une seule action. Le
  * rush est en plus borné par un cooldown interne (`STATE_TIMING.rush + rushInvuln`).
  */
-import { FIGHTER, PHYSICS, RESOLUTION, STATE_TIMING, TIMING } from '../config/GameConfig';
+import { FIGHTER, KNOCKBACK, PHYSICS, RESOLUTION, STATE_TIMING, TIMING } from '../config/GameConfig';
 import { approach, clamp } from '../core/Math';
 import { StateMachine } from '../core/StateMachine';
+import { MOVES } from '../combat/MoveSet';
+import type { Move } from '../combat/Move';
 import type { PlayerId } from '../ui/InputMap';
 
 /** États logiques d'un combattant. */
@@ -44,15 +46,28 @@ export interface InputState {
   blockLow: boolean;
   special: boolean;
   rush: boolean;
+  /**
+   * Front montant : les quatre boutons d'attaque sont des états tenus ; le
+   * déclenchement (front false → true) est résolu par le `CombatSystem`
+   * (T-014), qui mappe chaque bouton vers un `MoveId`.
+   */
+  punchHigh: boolean;
+  punchLow: boolean;
+  kickHigh: boolean;
+  kickLow: boolean;
 }
 
 /** Entrées neutres (rien pressé). */
 export const NEUTRAL_INPUT: InputState = {
   moveLeft: false, moveRight: false, jump: false, crouch: false,
   blockHigh: false, blockLow: false, special: false, rush: false,
+  punchHigh: false, punchLow: false, kickHigh: false, kickLow: false,
 };
 
-/** États « libres » : movement, saut, rush et attaque placeholder autorisés. */
+/** Niveau d'une garde tenue par un combattant au sol (`none` = pas de garde). */
+export type BlockLevel = 'high' | 'low' | 'none';
+
+/** États « libres » : movement, saut, rush et attaque autorisés. */
 const GROUNDED_FREE: readonly FighterState[] = ['IDLE', 'WALK', 'CROUCH'];
 
 /**
@@ -69,8 +84,10 @@ export class Fighter {
   /** `1` = regarde à droite, `-1` = regarde à gauche. */
   facing: 1 | -1;
   health: number;
-  /** `true` si une garde haute/basse est tenue au sol (résolu en T-014). */
+  /** `true` si une garde haute/basse est tenue au sol (et que l'état le permet). */
   blocking = false;
+  /** Niveau de la garde tenue (`none` si aucune) ; synchronisé à chaque `applyInput`. */
+  blockLevel: BlockLevel = 'none';
   /** Adversaire (mis en place par le système de combat) ; sert au facing auto. */
   opponent: Fighter | null = null;
 
@@ -85,6 +102,8 @@ export class Fighter {
   private prevJump = false;
   private prevRush = false;
   private prevSpecial = false;
+  /** `true` pendant l'état ATTACK (verrouille les changements d'état via l'input). */
+  private inAttack = false;
 
   /**
    * @param playerId Identifiant du joueur.
@@ -119,20 +138,22 @@ export class Fighter {
   }
 
   /**
-   * Entrées de la frame courante. Ignorées en HITSTUN/BLOCKSTUN/KO.
-   * Gère marche (avant/arrière), saut, accroupi, contrôle aérien, rush (avec
-   * cooldown) et l'attaque placeholder (`special`, remplacé en T-012).
+   * Entrées de la frame courante. Ignorées en HITSTUN/BLOCKSTUN/KO et pendant
+   * l'ATTACK (voir {@link startAttack}). Gère marche (avant/arrière), saut,
+   * accroupi, contrôle aérien, rush (avec cooldown) et le coup `special`.
    * `jump`/`rush`/`special` agissent sur front montant uniquement.
    */
   applyInput(input: InputState): void {
     const s = this.fsm.current;
-    if (s === 'HITSTUN' || s === 'BLOCKSTUN' || s === 'KO') {
+    if (s === 'HITSTUN' || s === 'BLOCKSTUN' || s === 'KO' || this.inAttack) {
       this.moveDir = 0;
       this.blocking = false;
+      this.blockLevel = 'none';
       this.syncEdges(input);
       return;
     }
     this.blocking = this.grounded && (input.blockHigh || input.blockLow);
+    this.blockLevel = this.blocking ? (input.blockHigh ? 'high' : 'low') : 'none';
     const dir = (input.moveRight ? 1 : 0) - (input.moveLeft ? 1 : 0);
     this.moveDir = 0;
 
@@ -185,8 +206,26 @@ export class Fighter {
     }
 
     if (specialEdge && this.isActionable) {
-      this.fsm.setState('ATTACK');
+      this.startAttack(MOVES.special);
     }
+  }
+
+  /**
+   * Démarre une attaque : FSM en ATTACK pendant `startup + active + recovery`
+   * frames, puis retour IDLE. Pendant l'ATTACK, {@link applyInput} ignore
+   * movement/garde (le combattant est engagé) ; les dégâts et la détection
+   * sont résolus par le `CombatSystem` (T-014).
+   * @param move Move figé à jouer (jamais muté).
+   */
+  startAttack(move: Move): void {
+    if (this.fsm.current === 'KO') return;
+    // Ré-entrée (cancel T-015) : `setState(same)` est un no-op, on repart donc
+    // d'abord par l'état initial (exit ATTACK → inAttack=false, horloge à 0).
+    if (this.fsm.current === 'ATTACK') this.fsm.reset();
+    const total = move.startup + move.active + move.recovery;
+    this.fsm.addState('ATTACK', { duration: total, next: 'IDLE', exit: () => { this.inAttack = false; } });
+    this.inAttack = true;
+    this.fsm.setState('ATTACK');
   }
 
   /** Mémorise les booleans d'action de la frame pour détecter les front montants. */
@@ -246,15 +285,54 @@ export class Fighter {
       this.fsm.setState('KO');
       return;
     }
-    // Durée d'hitstun propre à ce coup : la définition est remplacée avant la bascule.
-    this.fsm.addState('HITSTUN', { duration: hitstun, next: 'IDLE' });
-    if (this.fsm.current === 'HITSTUN') {
-      // Re-hit pendant l'hitstun : bascule forcé HITSTUN → HITSTUN (no-op sinon)
-      // puis `reset()` de la FSM → horloge remise à 0 (l'hitstun est rafraîchi).
-      this.fsm.setState('HITSTUN', true);
+    this.enterStun('HITSTUN', hitstun);
+  }
+
+  /**
+   * Coup bloqué correctement (garde du bon niveau) : chip damage + blockstun,
+   * sans hitstun, sans knockback vertical. No-op si KO.
+   * @param chip Dégâts traversant la garde (positifs).
+   * @param knockback Recul du coup ; seul `x` est utilisé, atténué de
+   *   `KNOCKBACK.blockedMultiplier` et négé par le facing de la victime.
+   * @param blockstun Durée du blockstun en frames à 60 Hz.
+   */
+  takeBlockedHit(chip: number, knockback: { x: number; y: number }, blockstun: number): void {
+    if (this.fsm.current === 'KO') return;
+    this.health = Math.max(0, this.health - chip);
+    this.vx = -knockback.x * this.facing * KNOCKBACK.blockedMultiplier;
+    this.moveDir = 0;
+    if (this.health <= 0) {
+      this.fsm.setState('KO');
+      return;
+    }
+    this.enterStun('BLOCKSTUN', blockstun);
+  }
+
+  /**
+   * Dégâts sans hitstun ni knockback (auto-dommages, ex. rush) : simple perte
+   * de vie, KO si les points de vie tombent à 0.
+   * @param damage Dégâts (positifs).
+   */
+  takeSelfDamage(damage: number): void {
+    if (this.fsm.current === 'KO') return;
+    this.health = Math.max(0, this.health - damage);
+    if (this.health <= 0) this.fsm.setState('KO');
+  }
+
+  /**
+   * Bascule vers un état d'étourdissement duré (`duration` frames) avec
+   * rafraîchissement de l'horloge si l'état est déjà courant.
+   */
+  private enterStun(stun: 'HITSTUN' | 'BLOCKSTUN', duration: number): void {
+    // Durée propre à ce coup : la définition est remplacée avant la bascule.
+    this.fsm.addState(stun, { duration, next: 'IDLE' });
+    if (this.fsm.current === stun) {
+      // Re-hit pendant l'étourdissement : bascule forcé puis `reset()` de la FSM
+      // → horloge remise à 0 (l'étourdissement est rafraîchi).
+      this.fsm.setState(stun, true);
       this.fsm.reset();
     } else {
-      this.fsm.setState('HITSTUN');
+      this.fsm.setState(stun);
     }
   }
 
@@ -267,6 +345,8 @@ export class Fighter {
     this.facing = this.initialFacing;
     this.health = FIGHTER.maxHealth;
     this.blocking = false;
+    this.blockLevel = 'none';
+    this.inAttack = false;
     this.moveDir = 0;
     this.rushCooldown = 0;
     this.fsm.reset();
@@ -296,7 +376,7 @@ export class Fighter {
     this.fsm.addState('WALK', {});
     this.fsm.addState('CROUCH', {});
     this.fsm.addState('JUMP', {});
-    this.fsm.addState('ATTACK', { duration: STATE_TIMING.attackPlaceholder, next: 'IDLE' });
+    this.fsm.addState('ATTACK', { duration: STATE_TIMING.attackPlaceholder, next: 'IDLE', exit: () => { this.inAttack = false; } });
     this.fsm.addState('HITSTUN', { duration: STATE_TIMING.lightHitstun, next: 'IDLE' });
     this.fsm.addState('BLOCKSTUN', { duration: STATE_TIMING.blockstunBase, next: 'IDLE' });
     this.fsm.addState('RUSH', { duration: STATE_TIMING.rush, next: 'IDLE' });

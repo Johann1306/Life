@@ -179,6 +179,81 @@
       "phase": 4,
       "status": "DONE",
       "review": "REJECTED→corrigé (garde morte, pieds accroupis hors sol, tests vacuous)→APPROVED"
+    },
+    {
+      "id": "T-012",
+      "title": "Définition des moves",
+      "files": [
+        "src/combat/Move.ts",
+        "src/combat/MoveSet.ts",
+        "src/config/GameConfig.ts",
+        "tests/moveset.unit.mjs",
+        "package.json"
+      ],
+      "depends_on": [
+        "T-008",
+        "T-010"
+      ],
+      "status": "DONE",
+      "summary": "Types Move/MoveId/MoveLevel/ClipRef/HitboxSpec (Move.ts) ; MoveSet compose 18 moves figés depuis MOVE_DEFS (GameConfig) : timings 4/2/8, 10/4/16, 6/3/10 ; dégâts 6/12/10/12 ; chaînes x1→x2→[x3A,x3B] ; launcher 3A ; rush selfDamage+invuln ; MOVES/MOVE_IDS/getMove/isChainable/makeMove. tests/moveset.unit.mjs, script test:moveset.",
+      "plan": null,
+      "review": null
+    },
+    {
+      "id": "T-013",
+      "title": "Hitbox / hurtbox",
+      "files": [
+        "src/combat/Hitbox.ts",
+        "tests/hitbox.unit.mjs",
+        "package.json"
+      ],
+      "depends_on": [
+        "T-012"
+      ],
+      "status": "DONE",
+      "summary": "src/combat/Hitbox.ts : types Box/HurtboxSet/HitZone/AttackState/HitboxSource (structurelle, un Fighter T-014 la satisfait) ; isActiveFrame (fenêtre semi-ouverte [startup, startup+active)) ; specToWorld (miroir x selon facing, y inchangé) ; getActiveHitbox (null hors frames actives) ; overlaps (intersection ouverte) ; buildHurtboxSet (head/torso/legs depuis HITBOX) ; checkHit (low → legs, high → head/torso, ordre head, torso, legs). tests/hitbox.unit.mjs, script test:hitbox ajouté à npm test.",
+      "plan": null,
+      "review": null
+    },
+    {
+      "id": "T-014",
+      "title": "Résolution de combat",
+      "files": [
+        "src/combat/CombatSystem.ts",
+        "src/entities/Fighter.ts",
+        "tests/combat.unit.mjs",
+        "package.json"
+      ],
+      "depends_on": [
+        "T-010",
+        "T-012",
+        "T-013"
+      ],
+      "status": "DONE",
+      "summary": "Fighter : InputState += punchHigh/punchLow/kickHigh/kickLow (tenus, fronts montants résolus par le CombatSystem), blockLevel synchronisé, verrou inAttack ; startAttack(move) (durée startup+active+recovery) ; takeBlockedHit (chip, recul × blockedMultiplier, BLOCKSTUN) ; takeSelfDamage. CombatSystem : step(inputs) — gel hitstop, démarrage des moves sur front montant (punchHigh→HP1, punchLow→LP1, kickHigh→HK1, kickLow→LK1), advancement, update, détection RUSH + invulnérabilité, résolution A→B puis B→A (un move touche une fois) ; blocage ssi blocking && blockLevel===move.level → chip+BLOCKSTUN (blocked:true, pas de hitstop), sinon takeHit+hitstop ; onHit(HitEvent)/onKO (une fois)/attackOf/hitstop/reset. tests/combat.unit.mjs (42 assertions), script test:combat ajouté à npm test.",
+      "plan": null,
+      "review": null
+    },
+    {
+      "id": "T-015",
+      "title": "Système de combo",
+      "files": [
+        "src/combat/Combo.ts",
+        "src/combat/MoveSet.ts",
+        "src/combat/CombatSystem.ts",
+        "src/entities/Fighter.ts",
+        "src/config/GameConfig.ts",
+        "tests/combo.unit.mjs",
+        "package.json"
+      ],
+      "depends_on": [
+        "T-012",
+        "T-014"
+      ],
+      "status": "DONE",
+      "summary": "GameConfig : COMBO {cancelRecoveryFrames 6, comboTimeout 90, groundHitstun 8}. MoveSet : getComboFinisher(id, variant) — A = MOVES[id] (launcher), B = move dérivé mémorisé et figé (hitstun COMBO.groundHitstun, knockback nul). src/combat/Combo.ts : ComboTracker (count, canCancel [startup, startup+active+cancelRecoveryFrames), onHit/onDrop/update timeout/reset). CombatSystem : cancel sur front montant pendant un ATTACK (tryCancel, cancelInto filtré par préfixe du bouton, 2 cibles → direction avant=A/sinon B), comboCountOf(f), drop sur whiff/timeout/HITSTUN/KO, onHit sur impact non bloqué. Fighter.startAttack : fsm.reset() si déjà ATTACK (re-entrée synchrone). tests/combo.unit.mjs, script test:combo ajouté à npm test.",
+      "plan": null,
+      "review": null
     }
   ]
 }

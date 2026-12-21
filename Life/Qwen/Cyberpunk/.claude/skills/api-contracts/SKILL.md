@@ -1,6 +1,6 @@
 ---
 name: api-contracts
-description: "Interfaces publiques du projet Cyberpunk Stickman Fighters (Vec2/Math, Scene, Game, Loop, Input, InputMap, StateMachine, GameConfig, Palette). Règle : toute nouvelle interface publique est documentée ici. Charger avant de modifier une API existante ou d'en ajouter une."
+description: "Interfaces publiques du projet Cyberpunk Stickman Fighters (Vec2/Math, Scene, Game, Loop, Input, InputMap, StateMachine, GameConfig, Palette, Move/MoveSet). Règle : toute nouvelle interface publique est documentée ici. Charger avant de modifier une API existante ou d'en ajouter une."
 ---
 
 # Contrats d'interfaces publics
@@ -183,7 +183,89 @@ Ajouter une constante = l'ajouter à la bonne section, jamais dans un autre fich
 ## index.html
 - `<canvas id="game">` : point d'entrée unique, `src/main.ts` le récupère et instancie `Game`.
 
+## src/combat/Move.ts (types, T-012)
+- `type MoveId` = `'HP1' | 'HP2' | 'HP3A' | 'HP3B' | 'LP1' | 'LP2' | 'LP3A' | 'LP3B' | 'HK1' | 'HK2' | 'HK3A' | 'HK3B' | 'LK1' | 'LK2' | 'LK3A' | 'LK3B' | 'special' | 'rush'` (18 moves).
+- `type MoveLevel = 'high' | 'low'`, `type ClipRef = string` (nom de clip d'animation).
+- `type HitboxSpec = { readonly x, y, w, h: number }` : origine aux pieds du fighter, x positif = vers l'avant, y négatif = vers le haut. T-013 miroite x selon le facing.
+- `type Move` (tout readonly) : `id, name, startup, active, recovery, damage, chip, hitbox: HitboxSpec, hitstun, blockstun, hitstop, knockback: {x, y}, cancelInto: readonly MoveId[], animation: ClipRef, sfx, level: MoveLevel, launcher: boolean, selfDamage: number, invulnFrames: number`. Unités : frames à 60 Hz, px, knockback px/frame.
+
+## src/combat/MoveSet.ts (T-012)
+- `MOVES: Readonly<Record<MoveId, Move>>` : les 18 moves, profondément figés ; `MOVES[id]` garanti pour tout MoveId.
+- `MOVE_IDS: readonly MoveId[]` : ordre stable (HP1..HP3B, LP*, HK*, LK*, special, rush).
+- `getMove(id: MoveId): Move` : alias de `MOVES[id]`.
+- `isChainable(from, to: MoveId): boolean` : `to ∈ MOVES[from].cancelInto`. Chaînes : x1 → [x2], x2 → [x3A, x3B] (HP/LP/HK/LK) ; 3A/3B/special/rush → [].
+- `makeMove(id, family, overrides?): Move` : construit un move figé pour une famille (`'light' | 'heavy' | 'special' | 'rush'`) avec surcharges partielles (`MoveOverrides`).
+- Valeurs : timings light 4/2/8, heavy 10/4/16, special/rush 6/3/10 ; dégâts light 6, heavy 12, special 10, rush 12 ; knockback light {6,-2}, heavy/special {14,-6}, rush {8,-4} ; hitstun light 12, heavy/special 20, rush `STATE_TIMING.rush` ; chip = damage * `FIGHTER.chipMultiplier` ; blockstun = `STATE_TIMING.blockstunBase` * `blockstunMultiplier` ; hitstop ∈ `TIMING.hitstop` ; launcher true uniquement pour `*3A` ; rush selfDamage = `DAMAGE.rushSelf`, invulnFrames = `STATE_TIMING.rushInvuln` ; hitbox x = `bodyWidth/2`, y = `-bodyHeight` (high) / `-attackHeight` (low), w = portée famille, h = `attackHeight` ; clips attack_punch_high/low, attack_kick_high/low, attack_special, attack_rush (HP/HK high, LP/LK low).
+
+## src/config/GameConfig.ts — section moves (T-012)
+- `type MoveFamily = 'light' | 'heavy' | 'special' | 'rush'`, `type MoveClipKey`, `MOVE_CLIP_NAMES: Record<MoveClipKey, string>`.
+- `MOVE_DAMAGE, MOVE_KNOCKBACK, MOVE_HITSTUN, MOVE_HITSTOP, MOVE_REACH, MOVE_SFX: Record<MoveFamily, ...>`, `MOVE_DEFS: Record<MoveFamily, MoveFamilyDef>` (timing, damage, knockback, hitstun, hitstop, reach, sfx, selfDamage, invulnFrames).
+- Ajouts : `DAMAGE.special = 10`, `KNOCKBACK.special = {x:14, y:-6}`, `KNOCKBACK.rush = {x:8, y:-4}`.
+
+## src/combat/Hitbox.ts (T-013)
+Module pur, sans DOM, Node-importable. Repère monde : AABB `(x, y)` = coin supérieur gauche, y croît vers le bas.
+- `type Box = { readonly x, y, w, h: number }` — AABB monde.
+- `type HitZone = 'head' | 'torso' | 'legs'`, `type HurtboxSet = { readonly head, torso, legs: Box }`.
+- `type AttackState = { readonly move: Move | null; readonly frame: number }` — `frame` = frame courante du move (0 = première).
+- `type HitboxSource = { readonly x, y: number; readonly facing: 1 | -1; readonly attack: AttackState }` — structurel : un `Fighter` (T-014) doit exposer ces champs ; `x, y` = pieds.
+- `isActiveFrame(a: AttackState): boolean` — `move !== null && frame ∈ [startup, startup+active)` (semi-ouverte : la frame `startup+active` est déjà recovery).
+- `specToWorld(s: HitboxSpec, src: {x, y, facing}): Box` — miroir : facing 1 → `left = src.x + s.x` ; facing -1 → `left = src.x - s.x - s.w` ; `top = src.y + s.y`.
+- `getActiveHitbox(src: HitboxSource): Box | null` — null si pas de move ou frame hors fenêtre active, sinon `specToWorld(move.hitbox, src)`.
+- `overlaps(a, b): boolean` — intersection **ouverte** : deux boxes dont les bords se touchent (partagent une arête) ne chevauchent PAS.
+- `buildHurtboxSet(x, feetY, facing): HurtboxSet` — centré sur `x`, largeur `HITBOX.bodyWidth` ; `head` = `[feetY-bodyHeight-2*headRadius, feetY-bodyHeight]`, `torso` = `[feetY-bodyHeight, feetY-attackHeight]`, `legs` = `[feetY-attackHeight, feetY]` (y monde, de haut en bas, contigus jusqu'aux pieds). `facing` ignoré (set symétrique).
+- `checkHit(hitbox: Box, hurtboxes: HurtboxSet, level: MoveLevel): HitZone | null` — `level 'low'` → legs uniquement ; `'high'` → head puis torso ; ordre de test head, torso, legs ; null si aucune intersection.
+- Contrat T-014 : la hitbox offensive est déjà miroitée par `getActiveHitbox` ; `checkHit` ne dépend pas du facing de la victime.
+
+## src/entities/Fighter.ts (T-014)
+Classe DOM-free, Node-importable. Expose structurellement `HitboxSource` (`x`, `y` = pieds, `facing`, plus `attack` via `CombatSystem.attackOf`).
+- `type FighterState` — états FSM : `IDLE | WALK | JUMP | ATTACK | HITSTUN | BLOCKSTUN | RUSH | KO | ...`.
+- `interface InputState` — entrées par frame : `moveLeft, moveRight, jump, crouch, blockHigh, blockLow, special, rush` + `punchHigh, punchLow, kickHigh, kickLow` (états tenus ; les fronts montants sont résolus par le CombatSystem).
+- `NEUTRAL_INPUT: InputState` — tout à false.
+- `type BlockLevel = 'high' | 'low' | 'none'`.
+- `class Fighter` — `constructor(playerId: PlayerId, x: number, facing: 1 | -1)`. Champs publics : `playerId` (readonly), `x, y, vx, vy, facing, health, blocking, blockLevel, opponent`. Getters : `state`, `grounded`, `isActionable`.
+  - `applyInput(input)` — integre les entrées (marche, saut, garde, rush, special) ; no-op si KO ou pendant un ATTACK (verrou `inAttack`). Le `special` tenu déclenche `startAttack(MOVES.special)` sur front montant.
+  - `startAttack(move: Move)` — entre en ATTACK avec durée `startup+active+recovery` ; no-op si KO. L'attaque n'est pas annulable par l'input pendant sa durée.
+  - `update(dt)` — pas physique + FSM (à appeler une fois par frame, après `applyInput`).
+  - `takeHit(damage, knockback, hitstun)` — dégâts pleins, `vx = -knockback.x * facing`, hitstun, KO si santé ≤ 0.
+  - `takeBlockedHit(chip, knockback, blockstun)` — chip seul, `vx = -knockback.x * facing * KNOCKBACK.blockedMultiplier` (pas de composante y), BLOCKSTUN, KO si santé ≤ 0.
+  - `takeSelfDamage(damage)` — dégâts auto (rush), KO si santé ≤ 0.
+  - `reset()` — remise à l'état initial (santé, position, FSM, garde).
+
+## src/combat/CombatSystem.ts (T-014)
+Orchestrateur de combat DOM-free, Node-importable. Ne mute jamais les `Move` (figés).
+- `type HitEvent = { readonly attacker: Fighter; readonly victim: Fighter; readonly zone: HitZone; readonly blocked: boolean; readonly move: Move; readonly damage: number }` — émis par `onHit` sur chaque impact résolu (`damage` = chip si bloqué, sinon dégâts pleins).
+- `class CombatSystem` — `constructor(fighters: readonly [Fighter, Fighter])` (câble `opponent` dans les deux sens).
+  - `step(inputs: readonly [InputState, InputState])` — une frame de combat (ordre : gel hitstop → détection des fronts montants des 4 boutons → advancement des frames d'attaque → `applyInput`+`update` des deux fighters → détection RUSH (invulnérabilité) → résolution des impacts A→B puis B→A, un move ne touche la victime qu'une fois).
+  - Mapping boutons → moves : `punchHigh→HP1`, `punchLow→LP1`, `kickHigh→HK1`, `kickLow→LK1` (front false→true, fighter non-KO et actionable).
+  - Blocage : impact bloqué ssi `victim.blocking && victim.blockLevel === move.level` → chip + BLOCKSTUN, `blocked:true`, pas de hitstop ; sinon `takeHit` + hitstop global `move.hitstop` frames, `blocked:false`.
+  - `onHit(cb: (e: HitEvent) => void)` / `onKO(cb: (f: Fighter) => void)` — abonnement (KO émis une seule fois par round).
+  - `attackOf(f: Fighter): AttackState` — `{move, frame}` du fighter (move null si inactif) ; fournit le champ `attack` manquant pour `HitboxSource`.
+  - `get hitstop(): number` — frames de gel restantes.
+  - `reset()` — vide attacks/invuln/hitstop/KO et appelle `fighter.reset()` des deux.
+
+## src/config/GameConfig.ts — section combo (T-015)
+- `COMBO = { cancelRecoveryFrames: 6, comboTimeout: 90, groundHitstun: 8 } as const` — fenêtre de cancel en frames de recovery après l'active ; timeout du combo (frames sans impact) ; hitstun appliqué au finisher variante B.
+
+## src/combat/MoveSet.ts — getComboFinisher (T-015)
+- `type ComboVariant = 'A' | 'B'`.
+- `getComboFinisher(id: MoveId, variant: ComboVariant): Move` — `'A'` → `MOVES[id]` (launcher, identique à la table) ; `'B'` → move dérivé mémorisé (`HP3B`/`LP3B`/`HK3B`/`LK3B` : même timing que le `…3A`, mais `hitstun = COMBO.groundHitstun` et `knockback {x:0, y:0}`). Les `Move` retournés sont figés ; `MOVES` n'est jamais muté.
+
+## src/combat/Combo.ts (T-015)
+Classe DOM-free, Node-importable.
+- `class ComboTracker` — compteur de combo par attaquant. `constructor(timeoutFrames = COMBO.comboTimeout)`.
+  - `get count(): number` — coups enchaînés depuis le dernier drop.
+  - `canCancel(move: Move, frame: number): boolean` — `frame ∈ [move.startup, move.startup + move.active + COMBO.cancelRecoveryFrames)` (borne haute exclue).
+  - `onHit()` — `count++`, remet le chrono de timeout.
+  - `onDrop()` — `count = 0` (whiff, timeout, interruption).
+  - `update()` — appeler une fois par frame : `sinceHit++` ; si `sinceHit >= timeoutFrames` → drop. No-op si count 0.
+  - `reset()` — alias de `onDrop()`.
+
+## src/combat/CombatSystem.ts — combo (T-015)
+- `comboCountOf(f: Fighter): number` — compteur de combo de `f` (délégue au `ComboTracker` paresseux par fighter).
+- Cancel : front montant d'un bouton pendant qu'un move de `f` est en cours et `canCancel` → remplace l'attaque en cours par le move suivant de la chaîne (`rec.move.cancelInto` filtré par préfixe du move du bouton : `punchHigh→HP*`, etc.). Deux cibles (`3A`/`3B`) → direction : avant relatif = `'A'` (launcher), sinon `'B'` (finisher au sol). L'attaque remplacée repart à frame 0 (`Fighter.startAttack` re-entre via `fsm.reset()`).
+- Drop : impact non bloqué → `onHit()` ; expiration du record d'attaque sans hit (`hitDone` false) → `onDrop()` ; timeout `COMBO.comboTimeout` frames sans impact → `onDrop()` ; `f` en HITSTUN/KO → `onDrop()`.
+- `reset()` remet aussi les compteurs.
+
 ## À documenter ici (phases suivantes)
-Fighter, Move/MoveSet,
-Hitbox (`Box`, `HurtboxSet`, `checkHit`), CombatSystem, Combo, ParticleSystem (`spawnBurst`),
+ParticleSystem (`spawnBurst`),
 NeonGlow (`drawNeonLine/Circle/Text`), AudioManager, HUD, AIController.

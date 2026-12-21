@@ -213,34 +213,34 @@ endroit.)
 #### T-012 — Définition des moves
 - **Fichier(s) cible(s)** : `src/combat/Move.ts`, `src/combat/MoveSet.ts`
 - **Dépendances** : T-008, T-010
-- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
-- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Résumé de l'existant** : aucun code de combat préexistant (T-008 ne fournit que les tunables GameConfig : DEFAULT/HEAVY/LIGHT_MOVE_TIMING, DAMAGE, KNOCKBACK, STATE_TIMING, TIMING.hitstop, HITBOX lightReach/heavyReach/attackHeight/bodyWidth/bodyHeight, FIGHTER.chipMultiplier).
+- **Plan d'implémentation** : (1) GameConfig : DAMAGE.special, KNOCKBACK.special/rush, MOVE_CLIP_NAMES, MOVE_DAMAGE/KNOCKBACK/HITSTUN/HITSTOP/REACH/SFX, MOVE_DEFS par famille. (2) Move.ts : types MoveId (18), MoveLevel, ClipRef, HitboxSpec, Move (tout readonly). (3) MoveSet.ts : MOVE_TABLE/CHAIN_TABLE, hitboxFor, makeMove (deep-freeze, chip=damage*chipMultiplier, blockstun=base*mult, launcher ⟺ 3A), MOVES, MOVE_IDS, getMove, isChainable. (4) tests/moveset.unit.mjs + script test:moveset. (5) api-contracts.
 - **Critères d'acceptation** : type Move = `{id, name, startup, active, recovery, damage, hitbox (relatif au fighter), hitstun, knockback, cancelInto: MoveId[], animation: ClipRef, sfx: string, level: 'high'|'low'}`. 18 moves définis : HP1, HP2, HP3A, HP3B, LP1, LP2, LP3A, LP3B, HK1, HK2, HK3A, HK3B, LK1, LK2, LK3A, LK3B, special, rush. Chaînes valides (cancelInto pointe vers le bon move suivant), timings cohérents (startup 4–10f, active 2–4f, recovery 8–16f).
-- **Statut** : TODO
+- **Statut** : DONE
 
 #### T-013 — Hitbox / hurtbox
 - **Fichier(s) cible(s)** : `src/combat/Hitbox.ts`
 - **Dépendances** : T-012
-- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
-- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Résumé de l'existant** : T-012 fournit `Move`/`HitboxSpec`/`MoveLevel` (spec relative aux pieds, x avant, y négatif) ; `GameConfig.HITBOX` (bodyWidth 40, bodyHeight 120, headRadius 14, attackHeight 50) ; `MoveSet.MOVES` ; pattern de test CommonJS compilé en temp (`tests/moveset.unit.mjs`). Aucun module de détection n'existait.
+- **Plan d'implémentation** : `src/combat/Hitbox.ts` (Node-importable, sans DOM) : types readonly `Box`, `HitZone`, `HurtboxSet`, `AttackState`, `HitboxSource` (structurel, satisfait par Fighter en T-014) ; `isActiveFrame` (fenêtre semi-ouverte `[startup, startup+active)`) ; `specToWorld` (bord gauche = facing 1 ? `src.x+s.x` : `src.x-s.x-s.w`, top `src.y+s.y`) ; `getActiveHitbox` ; `overlaps` (intersection ouverte) ; `buildHurtboxSet(x, feetY, facing)` (head `[feetY-bodyHeight-2r, feetY-bodyHeight]`, torso `[feetY-bodyHeight, feetY-attackHeight]`, legs `[feetY-attackHeight, feetY]`, largeur bodyWidth centrée) ; `checkHit` (low → legs, high → head/torso, ordre head, torso, legs). Test `tests/hitbox.unit.mjs`, script `test:hitbox`.
 - **Critères d'acceptation** : types Box et HurtboxSet (head, torso, legs). `getActiveHitbox(fighter)` renvoie la hitbox active du move courant. `checkHit(hitbox, hurtboxes)` renvoie la zone touchée ou null, avec miroir X selon le facing. Attaque haute touche head+torso, attaque basse touche legs uniquement.
-- **Statut** : TODO
+- **Statut** : DONE
 
 #### T-014 — Résolution de combat
-- **Fichier(s) cible(s)** : `src/combat/CombatSystem.ts`
+- **Fichier(s) cible(s)** : `src/combat/CombatSystem.ts`, `src/entities/Fighter.ts`, `tests/combat.unit.mjs`, `package.json`
 - **Dépendances** : T-010, T-012, T-013
-- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
-- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Résumé de l'existant** : T-012 fournit `Move`/`MOVES` figés (18 moves, chip = damage × 0.2) ; T-013 fournit `getActiveHitbox`/`buildHurtboxSet`/`checkHit` ; `Fighter` (T-010) expose FSM, `takeHit`, `InputState` ; `GameConfig` : `TIMING.hitstop`, `FIGHTER.chipMultiplier`, `STATE_TIMING.blockstunBase/rushInvuln`, `KNOCKBACK.blockedMultiplier`.
+- **Plan d'implémentation** : `Fighter` : `InputState` += `punchHigh/punchLow/kickHigh/kickLow` (états tenus, fronts montants résolus par le CombatSystem), `blockLevel: 'high'|'low'|'none'` synchronisé à `applyInput`, verrou `inAttack` pendant un ATTACK ; `startAttack(move)` (durée startup+active+recovery, remplace attackPlaceholder) ; `takeBlockedHit(chip, knockback, blockstun)` (chip, recul × `blockedMultiplier`, BLOCKSTUN) ; `takeSelfDamage` (rush). `src/combat/CombatSystem.ts` : `class CombatSystem(fighters)` — `step(inputs)` ordre : gel hitstop → fronts montants des 4 boutons → advancement des frames → `applyInput`+`update` → détection RUSH (invulnérabilité) → résolution A→B puis B→A (un move ne touche qu'une fois) ; blocage ssi `victim.blocking && victim.blockLevel === move.level` → chip+BLOCKSTUN (`blocked:true`, pas de hitstop), sinon `takeHit`+hitstop global ; `onHit(HitEvent)`, `onKO` (une fois), `attackOf(f): AttackState`, `get hitstop`, `reset()`. Maps internes (compatible `noUncheckedIndexedAccess`). Moves jamais mutés. Test `tests/combat.unit.mjs`, script `test:combat`.
 - **Critères d'acceptation** : détection par frame des hits entre les deux fighters. Application : damage, hitstun, knockback, hitstop 2–4 frames, déclenchement des effets (particules, shake, flash). Block correct : blockstun + chip 20 %. Block incorrect : dégâts pleins. Un coup porté déclenche hitstop, recul, perte de vie, effet visuel.
-- **Statut** : TODO
+- **Statut** : DONE
 
 #### T-015 — Système de combo
-- **Fichier(s) cible(s)** : `src/combat/Combo.ts`
+- **Fichier(s) cible(s)** : `src/combat/Combo.ts`, `src/combat/MoveSet.ts`, `src/combat/CombatSystem.ts`, `src/entities/Fighter.ts`, `src/config/GameConfig.ts`, `tests/combo.unit.mjs`, `package.json`
 - **Dépendances** : T-012, T-014
-- **Résumé de l'existant** : _(à remplir par l'Explorateur)_
-- **Plan d'implémentation** : _(à remplir par le Planificateur)_
+- **Résumé de l'existant** : T-012 fournit `Move` figé avec `cancelInto: MoveId[]` et `CHAIN_TABLE` (HP1→HP2→HP3A/HP3B) ; T-014 fournit `CombatSystem.step` (fronts montants, hitstop, résolution des impacts, `attackOf`) et `Fighter.startAttack` (setState ATTACK, verrou `inAttack`). `StateMachine.setState(same)` est un no-op → re-entrée impossible sans `reset()` (qui applique le pending de façon synchrone).
+- **Plan d'implémentation** : (1) GameConfig : `COMBO = { cancelRecoveryFrames: 6, comboTimeout: 90, groundHitstun: 8 } as const`. (2) MoveSet : `getComboFinisher(id, variant)` — A = `MOVES[id]`, B = move dérivé mémorisé (hitstun `COMBO.groundHitstun`, knockback nul), map figée. (3) `src/combat/Combo.ts` : `class ComboTracker` (count, canCancel fenêtre `[startup, startup+active+cancelRecoveryFrames)`, onHit/onDrop/update timeout/reset). (4) CombatSystem : cancel sur front montant pendant un ATTACK (`tryCancel`), `comboCountOf(f)`, drop sur whiff/timeout/HITSTUN/KO, `onHit` sur impact non bloqué. (5) Fighter.startAttack : `fsm.reset()` si déjà ATTACK (re-entrée). (6) `tests/combo.unit.mjs`, script `test:combo`.
 - **Critères d'acceptation** : si un move est en cours et que le joueur entre le move suivant pendant la cancel window, transition automatique. Compteur de combo accessible. Combo drop si fenêtre ratée ou interruption. Variante finale choisie par direction : forward = A, back = B. Test : HP → HP → HP (x3) fonctionne ; variante A envoie en l'air (launcher), variante B laisse au sol avec hitstun court (reset).
-- **Statut** : TODO
+- **Statut** : DONE
 
 ### Phase 6 — Effets
 

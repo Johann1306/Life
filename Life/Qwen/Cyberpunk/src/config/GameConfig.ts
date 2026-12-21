@@ -101,6 +101,8 @@ export const LIGHT_MOVE_TIMING: MoveTiming = {
 export const DAMAGE = {
   light: 6,
   heavy: 12,
+  /** Dégâts d'un coup special. */
+  special: 10,
   /** Dégâts d'auto-dommagement (rush) subis par l'attaquant. */
   rushSelf: 2,
 } as const;
@@ -109,6 +111,10 @@ export const DAMAGE = {
 export const KNOCKBACK = {
   light: { x: 6, y: -2 },
   heavy: { x: 14, y: -6 },
+  /** Knockback d'un coup special. */
+  special: { x: 14, y: -6 },
+  /** Knockback d'un rush. */
+  rush: { x: 8, y: -4 },
   /** Multiplicateur appliqué quand la victime bloque. */
   blockedMultiplier: 0.4,
 } as const;
@@ -131,6 +137,16 @@ export const STATE_TIMING = {
   attackPlaceholder: 20,
   /** Blockstun de base en frames (avant multiplicateur). */
   blockstunBase: 12,
+} as const;
+
+/** Réglages du système de combo (T-015), en frames à 60 Hz. */
+export const COMBO = {
+  /** Frames de recovery annulables : le cancel est possible pendant les frames actives + ce nombre de frames de recovery. */
+  cancelRecoveryFrames: 6,
+  /** Frames sans impact avant que le compteur de combo ne retombe à 0. */
+  comboTimeout: 90,
+  /** Hitstun infligé par la variante B du finisher 3 (pas de launcher, victime au sol). */
+  groundHitstun: 8,
 } as const;
 
 /** Transitions et procédural de l'Animator (frames à 60 Hz). */
@@ -159,8 +175,10 @@ export const HITBOX = {
   lightReach: 70,
   /** Portée horizontale d'un coup lourd. */
   heavyReach: 100,
-  /** Hauteur verticale de la zone d'attaque. */
+  /** Hauteur verticale de la zone d'attaque (bande basse, jambes ; haut de la bande haute). */
   attackHeight: 50,
+  /** Extension au-dessus du corps de la bande d'attaque haute (doit couvrir la tête : >= 2*headRadius). */
+  highBandHeadroom: 28,
 } as const;
 
 /** Particules (étincelles d'impact, KO). */
@@ -271,3 +289,136 @@ export const SKELETON = {
     footR: { x: 0.18, y: 0.5 },
   } satisfies Record<JointId, Vec2>,
 } as const;
+
+/**
+ * Famille d'un coup (T-012) : détermine timings, dégâts, knockback, hitstun,
+ * portée et SFX. Les 18 moves sont composés à partir de ces données.
+ */
+export type MoveFamily = 'light' | 'heavy' | 'special' | 'rush';
+
+/** Clé de clip d'animation d'un coup. */
+export type MoveClipKey = 'punchHigh' | 'punchLow' | 'kickHigh' | 'kickLow' | 'special' | 'rush';
+
+/** Nom de clip par clé (référencé par `Move.animation`). */
+export const MOVE_CLIP_NAMES: Record<MoveClipKey, string> = {
+  punchHigh: 'attack_punch_high',
+  punchLow: 'attack_punch_low',
+  kickHigh: 'attack_kick_high',
+  kickLow: 'attack_kick_low',
+  special: 'attack_special',
+  rush: 'attack_rush',
+} as const satisfies Record<MoveClipKey, string>;
+
+/** Dégâts par famille. */
+export const MOVE_DAMAGE: Record<MoveFamily, number> = {
+  light: DAMAGE.light,
+  heavy: DAMAGE.heavy,
+  special: DAMAGE.special,
+  rush: DAMAGE.heavy,
+};
+
+/** Knockback (px/frame) par famille. */
+export const MOVE_KNOCKBACK: Record<MoveFamily, { readonly x: number; readonly y: number }> = {
+  light: KNOCKBACK.light,
+  heavy: KNOCKBACK.heavy,
+  special: KNOCKBACK.special,
+  rush: KNOCKBACK.rush,
+};
+
+/** Hitstun (frames) par famille. */
+export const MOVE_HITSTUN: Record<MoveFamily, number> = {
+  light: STATE_TIMING.lightHitstun,
+  heavy: STATE_TIMING.heavyHitstun,
+  special: STATE_TIMING.heavyHitstun,
+  rush: STATE_TIMING.rush,
+};
+
+/** Hitstop (frames) par famille, borné par `TIMING.hitstop` [min, max]. */
+export const MOVE_HITSTOP: Record<MoveFamily, number> = {
+  light: TIMING.hitstop[0],
+  heavy: TIMING.hitstop[1],
+  special: TIMING.hitstop[1],
+  rush: TIMING.hitstop[0],
+};
+
+/** Portée horizontale (px) par famille. */
+export const MOVE_REACH: Record<MoveFamily, number> = {
+  light: HITBOX.lightReach,
+  heavy: HITBOX.heavyReach,
+  special: HITBOX.heavyReach,
+  rush: HITBOX.lightReach,
+};
+
+/** Clé SFX d'impact par famille. */
+export const MOVE_SFX: Record<MoveFamily, string> = {
+  light: 'punch_light',
+  heavy: 'punch_heavy',
+  special: 'special_cast',
+  rush: 'dash',
+};
+
+/** Description d'une famille de coups : données composées des constantes ci-dessus. */
+export type MoveFamilyDef = {
+  readonly timing: MoveTiming;
+  readonly damage: number;
+  readonly knockback: { readonly x: number; readonly y: number };
+  readonly hitstun: number;
+  readonly hitstop: number;
+  readonly reach: number;
+  readonly sfx: string;
+  /** Dégâts auto-infligés à l'attaquant (rush). */
+  readonly selfDamage: number;
+  /** Frames d'invulnérabilité de l'attaquant après le coup. */
+  readonly invulnFrames: number;
+};
+
+/**
+ * Définition par famille des 18 moves (T-012).
+ * Timings : léger 4/2/8, lourd 10/4/16, special & rush 6/3/10.
+ */
+export const MOVE_DEFS: Record<MoveFamily, MoveFamilyDef> = {
+  light: {
+    timing: LIGHT_MOVE_TIMING,
+    damage: MOVE_DAMAGE.light,
+    knockback: MOVE_KNOCKBACK.light,
+    hitstun: MOVE_HITSTUN.light,
+    hitstop: MOVE_HITSTOP.light,
+    reach: MOVE_REACH.light,
+    sfx: MOVE_SFX.light,
+    selfDamage: 0,
+    invulnFrames: 0,
+  },
+  heavy: {
+    timing: HEAVY_MOVE_TIMING,
+    damage: MOVE_DAMAGE.heavy,
+    knockback: MOVE_KNOCKBACK.heavy,
+    hitstun: MOVE_HITSTUN.heavy,
+    hitstop: MOVE_HITSTOP.heavy,
+    reach: MOVE_REACH.heavy,
+    sfx: MOVE_SFX.heavy,
+    selfDamage: 0,
+    invulnFrames: 0,
+  },
+  special: {
+    timing: DEFAULT_MOVE_TIMING,
+    damage: MOVE_DAMAGE.special,
+    knockback: MOVE_KNOCKBACK.special,
+    hitstun: MOVE_HITSTUN.special,
+    hitstop: MOVE_HITSTOP.special,
+    reach: MOVE_REACH.special,
+    sfx: MOVE_SFX.special,
+    selfDamage: 0,
+    invulnFrames: 0,
+  },
+  rush: {
+    timing: DEFAULT_MOVE_TIMING,
+    damage: MOVE_DAMAGE.rush,
+    knockback: MOVE_KNOCKBACK.rush,
+    hitstun: MOVE_HITSTUN.rush,
+    hitstop: MOVE_HITSTOP.rush,
+    reach: MOVE_REACH.rush,
+    sfx: MOVE_SFX.rush,
+    selfDamage: DAMAGE.rushSelf,
+    invulnFrames: STATE_TIMING.rushInvuln,
+  },
+};
