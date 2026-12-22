@@ -7,6 +7,8 @@
  * x selon le facing.
  */
 
+import type { SfxName } from '../audio/AudioManager';
+
 /** Identifiant unique d'un coup (18 moves : 4 familles × 4 variantes + special + rush). */
 export type MoveId =
   | 'HP1' | 'HP2' | 'HP3A' | 'HP3B'
@@ -63,8 +65,8 @@ export type Move = {
   readonly cancelInto: readonly MoveId[];
   /** Clip d'animation à jouer. */
   readonly animation: ClipRef;
-  /** Clé SFX de l'impact. */
-  readonly sfx: string;
+  /** Clé SFX de l'impact (typée : une clé inconnue casse la compilation). */
+  readonly sfx: SfxName;
   /** Niveau de l'attaque (haute/basse). */
   readonly level: MoveLevel;
   /** true si le coup envoie la victime en l'air (variante A des 3-pcs). */

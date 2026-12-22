@@ -417,7 +417,8 @@ Aucune allocation par frame, gradients créés une seule fois, un seul `shadowBl
   — `winner: null` si le match se termine sur un timer à égalité de points.
 - `interface FightSceneOptions` : `audio?: AudioManager` (optionnel),
   `onMatchEnd?: (result: MatchResult) => void` (appelé exactement une fois, fin de match),
-  `onBack?: () => void` (Échap ou délai de fin de match écoulé ; au plus une fois).
+  `onBack?: () => void` (Échap ou délai de fin de match écoulé ; au plus une fois),
+  `ai?: Difficulty | null` (T-024 ; `null` ou absent = 2 joueurs, P2 au clavier).
 
 ### Classe FightScene
 Scène principale de combat : instancie 2 `Fighter` (±`FIGHT_SCENE.startOffsetPx` du centre),
@@ -434,7 +435,9 @@ Zéro allocation par frame.
   `update(dt: number)` (pas fixe, phases), `render(alpha: number)`.
 - Getters lecture seule (tests) : `combatants: readonly [Fighter, Fighter]`,
   `currentPhase`, `winsScore: readonly [number, number]`, `timerFramesLeft: number`,
-  `currentRound: number`, `lastResult: MatchResult | null`, `isBackRequested: boolean`.
+  `currentRound: number`, `lastResult: MatchResult | null`, `isBackRequested: boolean`,
+  `aiController: AIController | null` (T-024). L'IA est réinitialisée (`reset()`) à
+  chaque `enter()` et chaque `startNextRound()` ; ses entrées écrasent `inputs[1]`.
 
 ### Constantes (src/config/GameConfig.ts)
 - `FIGHT_SCENE` (as const) : `camLerp` (0.1), `camMaxOffset` (120), `startOffsetPx` (160),
@@ -442,8 +445,80 @@ Zéro allocation par frame.
 
 ### Câblage (src/main.ts)
 - MenuScene par défaut ; `onSelect('solo'|'twoPlayers')` → `FightScene`
-  (TODO T-024 : IA pour le mode solo) ; `onBack` → retour menu ;
+  (`ai: AI.defaultDifficulty` en solo, `null` en 2 joueurs) ; `onBack` → retour menu ;
   `?stickmen` dans l'URL → TitleScene (legacy).
 
+## src/ai/AIController.ts (T-024)
+
+### Types
+- `type Difficulty = 'easy' | 'normal' | 'hard'`.
+- `type AiBehavior = 'idle' | 'approach' | 'retreat' | 'attack' | 'block' | 'evade'`.
+- `interface AiProfile` : `reactionFrames`, `attackChance`, `comboChance`,
+  `blockChance`, `retreatChance`, `jumpChance`, `rushChance`, `specialChance`,
+  `minSpacingPx`, `maxSpacingPx`, `holdFrames`, `seed`.
+
+### Fonctions
+- `createSeededRng(seed: number): () => number` — mulberry32 ; déterministe, [0,1).
+
+### Classe AIController
+IA du joueur 2 (mode solo). `think` retourne un `InputState` **pré-alloué et réécrit
+à chaque appel** (zéro allocation par frame) ; ne mute jamais les `Fighter`.
+Directions absolues via `Math.sign(opponent.x - self.x)` (jamais le facing).
+Porte de réaction : timer + jitter sur tout changement d'état adverse
+(`ATTACK`/`HITSTUN`/`JUMP`/`KO`). Priorités : neutralité si `!live` ou KO ;
+garde si l'adversaire attaque à portée (jamais blockHigh+blockLow, jamais en
+l'air) ; neutralité en HITSTUN/BLOCKSTUN ; plan d'attaque si à portée et
+actionnable ; hystérésis d'espacement (approche / retraite, attaque si coincé
+dans un coin) ; saut/rush/spécial en impulsions d'1 frame. Combos : pression
+1 frame, relâchement `AI.releaseGapFrames`, nouvelle pression pendant
+`state === 'ATTACK'`, max `AI.maxComboLinks` maillons. Uniquement du RNG seedé.
+
+- `constructor(difficulty: Difficulty, rng: () => number = createSeededRng(AI_PROFILES[difficulty].seed))`
+- `readonly difficulty: Difficulty`
+- `get behavior(): AiBehavior`
+- `reset(): void` — remet contrôleur et sortie à l'état neutre.
+- `think(self: Fighter, opponent: Fighter, live: boolean): InputState`
+
+### Constantes (src/config/GameConfig.ts)
+- `AI_PROFILES` (Readonly<Record<Difficulty, AiProfile>>) : easy (réaction 24,
+  attaque 0.35, espacement 90–260, seed 1337), normal (10, 0.8, 70–170, 4242),
+  hard (4, 0.95, 65–130, 9001).
+- `AI` : `defaultDifficulty` (`'normal'`), `maxComboLinks` (3),
+  `releaseGapFrames` (6), `cornerMarginPx` (80).
+
+## src/scenes/ResultScene.ts (T-025)
+
+### Types
+- `type ResultButtonId = 'replay' | 'menu'` — ordre d'affichage fixe.
+- `interface ResultSceneOptions` : `result: MatchResult` (immuable, fourni à la
+  construction), `onReplay: () => void`, `onMenu: () => void`.
+
+### Classe ResultScene
+Écran de fin de match : titre néon (`WINNER : PLAYER 1` / `WINNER : PLAYER 2` /
+`DRAW`), score `wins[0] - wins[1]`, deux boutons (Rejouer / Menu) avec sélection
+circulaire. Lit `menuUp`/`menuDown`/`menuConfirm`/`menuBack` (mêmes codes P1/P2
+que MenuScene). Garde `fired` : après un confirm, la navigation et les confirms
+ultérieurs sont ignorés jusqu'au prochain `enter()`.
+
+- `constructor(ctx: CanvasRenderingContext2D, input: Input, options: ResultSceneOptions, audio: AudioManager | null = null)`
+- Implémente `Scene` : `enter()` (reset sélection, BGM `RESULT_SCENE.bgm`),
+  `exit()` (stop BGM), `update(dt)` (navigation + confirm), `render(alpha)`
+  (titre pulsé via `globalAlpha`, boutons ; pré-rendu offscreen en navigateur,
+  tracé direct sous node — même approche que MenuScene).
+- `get selectedButton(): ResultButtonId` — sélection courante (tests).
+
+### Constantes (src/config/GameConfig.ts)
+- `RESULT_SCENE` (as const) : `neonPulseHz` (1.2), `neonPulseMin` (0.55),
+  `floatAmplitudePx` (6), `floatPeriodHz` (0.5), `buttonSpacingPx` (90),
+  `buttonWidthPx` (420), `buttonHeightPx` (72), `titleY` (260), `buttonsY` (420),
+  `scoreY` (340), `bgm` (`'menu_theme'` — pas de thème dédié au résultat).
+
+### Câblage (src/main.ts)
+- `afterMatch()` : si un `MatchResult` est en attente (posé par
+  `FightScene.onMatchEnd`), crée un NOUVEAU `ResultScene` par match
+  (`options.result` est figé à la construction ; l'ancien est libéré — aucun
+  listener/timer, pas de fuite) ; `onReplay` relance `startFight(lastFightItem)`,
+  `onMenu`/Échap → `backToMenu()` (qui vide aussi le résultat en attente).
+
 ## À documenter ici (phases suivantes)
-ParticleSystem (`spawnBurst`), AIController.
+ParticleSystem (`spawnBurst`).

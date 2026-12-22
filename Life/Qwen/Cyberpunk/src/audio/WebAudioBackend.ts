@@ -59,23 +59,28 @@ type NoiseSet = { readonly light: () => number; readonly heavy: () => number; re
 /** Spécification de synthèse d'un SFX : durée (s) et générateur d'échantillons. */
 type SfxSpec = { readonly duration: number; readonly render: (t: number, noise: NoiseSet) => number };
 
-/** Table privée des SFX : 14 entrées, une par nom de `SFX_NAMES`. */
+/**
+ * Table privée des SFX : 14 entrées, une par nom de `SFX_NAMES`.
+ * Impacts (T-026) : attaque quasi nulle (0.0005 s), décroissance plus sèche
+ * (decay relevé) et pitch-down rapide (balayage borné sur une fenêtre courte)
+ * pour un rendu plus "punchy" sans latence ajoutée.
+ */
 const SFX_SPECS: Record<SfxName, SfxSpec> = {
   punch_light: {
-    duration: 0.08,
-    render: (t, n) => envelope(t, 0.08, 40) * (0.7 * Math.sin(sweepPhase(t, 260, 80, 0.08)) + 0.3 * n.light()),
+    duration: 0.07,
+    render: (t, n) => envelope(t, 0.07, 55, 0.0005) * (0.7 * Math.sin(sweepPhase(t, 320, 60, 0.045)) + 0.3 * n.light()),
   },
   punch_heavy: {
-    duration: 0.16,
-    render: (t, n) => envelope(t, 0.16, 22) * (0.8 * Math.sin(sweepPhase(t, 170, 45, 0.16)) + 0.35 * n.heavy()),
+    duration: 0.14,
+    render: (t, n) => envelope(t, 0.14, 32, 0.0005) * (0.8 * Math.sin(sweepPhase(t, 220, 35, 0.09)) + 0.35 * n.heavy()),
   },
   kick_light: {
-    duration: 0.1,
-    render: (t) => envelope(t, 0.1, 30) * 0.9 * Math.sin(sweepPhase(t, 420, 90, 0.1)),
+    duration: 0.08,
+    render: (t) => envelope(t, 0.08, 45, 0.0005) * 0.9 * Math.sin(sweepPhase(t, 520, 70, 0.05)),
   },
   kick_heavy: {
-    duration: 0.22,
-    render: (t) => envelope(t, 0.22, 16) * 0.95 * Math.sin(sweepPhase(t, 300, 40, 0.22)),
+    duration: 0.18,
+    render: (t) => envelope(t, 0.18, 26, 0.0005) * 0.95 * Math.sin(sweepPhase(t, 380, 35, 0.11)),
   },
   block: {
     duration: 0.05,
@@ -87,7 +92,7 @@ const SFX_SPECS: Record<SfxName, SfxSpec> = {
   },
   special_hit: {
     duration: 0.3,
-    render: (t, n) => envelope(t, 0.3, 10) * (0.7 * Math.sin(sweepPhase(t, 900, 120, 0.3)) + 0.5 * n.heavy()),
+    render: (t, n) => envelope(t, 0.3, 18, 0.0005) * (0.7 * Math.sin(sweepPhase(t, 900, 120, 0.16)) + 0.5 * n.heavy()),
   },
   ko: {
     duration: 1.2,
@@ -98,8 +103,8 @@ const SFX_SPECS: Record<SfxName, SfxSpec> = {
     render: (t) => envelope(t, 0.12, 20) * 0.7 * Math.sin(sweepPhase(t, 200, 700, 0.12)),
   },
   land: {
-    duration: 0.15,
-    render: (t, n) => envelope(t, 0.15, 25) * (0.9 * Math.sin(sweepPhase(t, 90, 40, 0.15)) + 0.2 * n.heavy()),
+    duration: 0.13,
+    render: (t, n) => envelope(t, 0.13, 35, 0.0005) * (0.9 * Math.sin(sweepPhase(t, 110, 40, 0.08)) + 0.2 * n.heavy()),
   },
   dash: {
     duration: 0.18,

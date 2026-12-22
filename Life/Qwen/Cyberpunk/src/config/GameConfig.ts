@@ -5,6 +5,7 @@
  * définir de constante magique.
  */
 import type { Vec2 } from '../core/Math';
+import type { SfxName, BgmName } from '../audio/AudioManager';
 
 /** Résolution logique du canvas (indépendante de l'échelle d'affichage). */
 export const RESOLUTION = {
@@ -20,8 +21,8 @@ export const TIMING = {
   fixedDt: 1 / 60,
   /** Clamp de l'accumulateur (anti "spiral of death") en secondes. */
   maxFrameTime: 0.25,
-  /** Frames d'immobilisation (hitstop) sur coup porteur : [min, max]. */
-  hitstop: [2, 4] as const,
+  /** Frames d'immobilisation (hitstop) sur coup porteur : [min, max] (juice T-026 : plus franc). */
+  hitstop: [3, 6] as const,
   /** Frames d'immobilisation après un KO. */
   koFreeze: 45,
 } as const;
@@ -101,8 +102,8 @@ export const LIGHT_MOVE_TIMING: MoveTiming = {
 export const DAMAGE = {
   light: 6,
   heavy: 12,
-  /** Dégâts d'un coup special. */
-  special: 10,
+  /** Dégâts d'un coup special (doit rester > heavy : le special est la payoff). */
+  special: 14,
   /** Dégâts d'auto-dommagement (rush) subis par l'attaquant. */
   rushSelf: 2,
 } as const;
@@ -133,7 +134,7 @@ export const STATE_TIMING = {
   rush: 14,
   /** Frames d'invulnérabilité après un rush. */
   rushInvuln: 6,
-  /** Durée de l'état ATTACK tant qu'aucun move n'est défini (placeholder T-012). */
+  /** Durée de l'état ATTACK du FSM d'un combattant (frames), bornée par le move en cours. */
   attackPlaceholder: 20,
   /** Blockstun de base en frames (avant multiplicateur). */
   blockstunBase: 12,
@@ -236,9 +237,9 @@ export const HITBOX = {
 /** Particules (étincelles d'impact, KO). */
 export const PARTICLES = {
   /** Nombre d'étincelles par impact. */
-  impactCount: 14,
+  impactCount: 20,
   /** Nombre d'étincelles par KO. */
-  koCount: 60,
+  koCount: 72,
   /** Vitesse initiale max d'une étincelle px/frame. */
   maxSpeed: 9,
   /** Gravité appliquée aux étincelles px/frame². */
@@ -250,7 +251,7 @@ export const PARTICLES = {
   /** Nombre maximal de particules vivantes simultanées (pool pré-alloué). */
   max: 500,
   /** Frames entre deux particules de type trail (mouvement) émises. */
-  trailSpawnEvery: 3,
+  trailSpawnEvery: 2,
   /** Durée de vie d'une particule trail en frames. */
   trailLife: 12,
   /** Croissance du rayon d'un ring par frame px/frame. */
@@ -320,6 +321,102 @@ export const FIGHT_SCENE = {
   /** Frames de pause après la fin du match avant le retour au menu. */
   matchEndDelayFrames: 120,
 } as const;
+
+/** Niveau de difficulté de l'IA (mode solo). */
+export type Difficulty = 'easy' | 'normal' | 'hard';
+
+/**
+ * Profil de l'IA : toutes les probabilités sont dans [0, 1] et sont tirées
+ * une fois par frame (RNG seedé, cf. `createSeededRng`).
+ */
+export type AiProfile = {
+  /** Frames d'attente après un changement d'état de l'adversaire (jitter 0..reactionFrames/2). */
+  readonly reactionFrames: number;
+  /** Probabilité d'attaquer quand on est à portée et actionable. */
+  readonly attackChance: number;
+  /** Probabilité de chainer un coup supplémentaire pendant la fenêtre de cancel. */
+  readonly comboChance: number;
+  /** Probabilité de bloquer face à une attaque adverse à portée. */
+  readonly blockChance: number;
+  /** Probabilité de reculer (trop près, ou esquive face à une attaque). */
+  readonly retreatChance: number;
+  /** Probabilité de sauter (rare). */
+  readonly jumpChance: number;
+  /** Probabilité de rush-in quand on est loin. */
+  readonly rushChance: number;
+  /** Probabilité d'utiliser une spéciale à portée. */
+  readonly specialChance: number;
+  /** Distance (px) en dessous de laquelle l'IA recule. Doit rester >= PHYSICS.pushOutDistance. */
+  readonly minSpacingPx: number;
+  /** Distance (px) au-dessus de laquelle l'IA approche. */
+  readonly maxSpacingPx: number;
+  /** Frames pendant lesquels un comportement engagé (bloc, recul) est tenu. */
+  readonly holdFrames: number;
+  /** Graine du RNG par défaut du profil. */
+  readonly seed: number;
+};
+
+/** Profils de difficulté de l'IA (tunables centralisés, T-024). */
+export const AI_PROFILES: Readonly<Record<Difficulty, AiProfile>> = {
+  easy: {
+    reactionFrames: 24,
+    attackChance: 0.35,
+    comboChance: 0.1,
+    blockChance: 0.1,
+    retreatChance: 0.4,
+    jumpChance: 0.01,
+    rushChance: 0.01,
+    specialChance: 0.01,
+    minSpacingPx: 90,
+    maxSpacingPx: 260,
+    holdFrames: 30,
+    seed: 1337,
+  },
+  normal: {
+    reactionFrames: 10,
+    attackChance: 0.8,
+    comboChance: 0.4,
+    blockChance: 0.4,
+    retreatChance: 0.25,
+    jumpChance: 0.01,
+    rushChance: 0.02,
+    specialChance: 0.03,
+    minSpacingPx: 70,
+    maxSpacingPx: 170,
+    holdFrames: 20,
+    seed: 4242,
+  },
+  hard: {
+    reactionFrames: 4,
+    attackChance: 0.95,
+    comboChance: 0.8,
+    blockChance: 0.75,
+    retreatChance: 0.15,
+    jumpChance: 0.02,
+    rushChance: 0.05,
+    specialChance: 0.08,
+    minSpacingPx: 65,
+    maxSpacingPx: 130,
+    holdFrames: 12,
+    seed: 9001,
+  },
+};
+
+/** Constantes structurelles de l'IA (indépendantes de la difficulté). */
+export const AI = {
+  /** Difficulté utilisée en mode solo tant que les options n'exposent pas le choix. */
+  defaultDifficulty: 'normal' as Difficulty,
+  /** Nombre maximal de pressions de coup chainées par plan d'attaque. */
+  maxComboLinks: 3,
+  /** Frames de relâchement entre deux pressions d'un combo. */
+  releaseGapFrames: 6,
+  /** Marge (px) depuis un mur au-delà de laquelle l'IA se sent coincée et attaque. */
+  cornerMarginPx: 80,
+  /** Part des gardes basses de l'IA (1 - cette valeur = part des gardes hautes). */
+  lowGuardChance: 0.2,
+  /** Probabilité de répondre à un adversaire accroupi par un coup bas. */
+  crouchLowBias: 0.7,
+};
 
 /** Audio. */
 export const AUDIO = {
@@ -445,6 +542,32 @@ export const MENU = {
   glowPulseHz: 1.2,
 } as const;
 
+/** Réglages de l'écran de résultat (T-025) : titre néon, score, boutons. */
+export const RESULT_SCENE = {
+  /** Fréquence de pulsation du glow du titre (Hz). */
+  neonPulseHz: 1.2,
+  /** Alpha minimal du glow pulsé (0..1). */
+  neonPulseMin: 0.55,
+  /** Amplitude verticale du flottement du titre px. */
+  floatAmplitudePx: 6,
+  /** Fréquence du flottement vertical du titre (Hz). */
+  floatPeriodHz: 0.5,
+  /** Écart vertical entre les deux boutons px. */
+  buttonSpacingPx: 90,
+  /** Largeur d'un bouton px. */
+  buttonWidthPx: 420,
+  /** Hauteur d'un bouton px. */
+  buttonHeightPx: 72,
+  /** Ordonnée du centre du titre px. */
+  titleY: 260,
+  /** Ordonnée du centre du premier bouton px. */
+  buttonsY: 420,
+  /** Ordonnée du score px. */
+  scoreY: 340,
+  /** Musique jouée à l'entrée (clé de `BGM_NAMES`). */
+  bgm: 'menu_theme' satisfies BgmName,
+} as const;
+
 /** Écran-titre. */
 export const UI = {
   titleText: 'Cyberpunk Stickman Fighters',
@@ -559,8 +682,8 @@ export const MOVE_REACH: Record<MoveFamily, number> = {
   rush: HITBOX.lightReach,
 };
 
-/** Clé SFX d'impact par famille. */
-export const MOVE_SFX: Record<MoveFamily, string> = {
+/** Clé SFX d'impact par famille (typée {@link SfxName} : une clé inconnue casse la compilation). */
+export const MOVE_SFX: Record<MoveFamily, SfxName> = {
   light: 'punch_light',
   heavy: 'punch_heavy',
   special: 'special_cast',
@@ -575,7 +698,8 @@ export type MoveFamilyDef = {
   readonly hitstun: number;
   readonly hitstop: number;
   readonly reach: number;
-  readonly sfx: string;
+  /** Clé SFX de la famille (typée, cf. {@link MOVE_SFX}). */
+  readonly sfx: SfxName;
   /** Dégâts auto-infligés à l'attaquant (rush). */
   readonly selfDamage: number;
   /** Frames d'invulnérabilité de l'attaquant après le coup. */

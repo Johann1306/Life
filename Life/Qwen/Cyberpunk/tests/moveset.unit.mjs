@@ -45,7 +45,7 @@ writeFileSync(join(out, 'package.json'), '{"type":"commonjs"}');
 const { MOVES, MOVE_IDS, getMove, isChainable, makeMove } = await import(
   pathToFileURL(join(out, 'combat', 'MoveSet.js')).href
 );
-const { FIGHTER, HITBOX, STATE_TIMING, TIMING, MOVE_DAMAGE } = await import(
+const { FIGHTER, HITBOX, STATE_TIMING, TIMING, MOVE_DAMAGE, DAMAGE } = await import(
   pathToFileURL(join(out, 'config', 'GameConfig.js')).href
 );
 
@@ -96,6 +96,7 @@ for (const id of EXPECTED_IDS) {
   check(`${id} level high|low`, m.level === 'high' || m.level === 'low');
   if (fam) {
     check(`${id} dégâts famille ${fam}`, m.damage === MOVE_DAMAGE[fam]);
+    check('DAMAGE.special > DAMAGE.heavy (T-026)', DAMAGE.special > DAMAGE.heavy, `${DAMAGE.special} <= ${DAMAGE.heavy}`);
     check(`${id} portée ${fam}`, m.hitbox.w === (fam === 'heavy' ? HITBOX.heavyReach : HITBOX.lightReach));
     check(`${id} timings ${fam}`, m.startup === (fam === 'heavy' ? 10 : 4) && m.recovery === (fam === 'heavy' ? 16 : 8));
   }

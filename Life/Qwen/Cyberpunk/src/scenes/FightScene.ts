@@ -24,7 +24,8 @@
  *   pré-alloués au constructeur et mutés sur place. Aucun accès au DOM au
  *   niveau module. `clearEdges()` n'est jamais appelé ici (rôle du `Game`).
  */
-import { RESOLUTION, ROUND, TIMING, SCREEN_FX, HUD as HUD_CFG, FIGHT_SCENE, FIGHTER } from '../config/GameConfig';
+import { RESOLUTION, ROUND, TIMING, SCREEN_FX, HUD as HUD_CFG, FIGHT_SCENE, FIGHTER, PARTICLES, type Difficulty } from '../config/GameConfig';
+import { AIController } from '../ai/AIController';
 import { PALETTE, FIGHTER_PALETTES } from '../config/Colors';
 import type { PlayerId } from '../ui/InputMap';
 import type { Input } from '../core/Input';
@@ -34,7 +35,7 @@ import type { HudState } from '../ui/HUD';
 import type { HitEvent } from '../combat/CombatSystem';
 import type { MoveId } from '../combat/Move';
 import { MOVES } from '../combat/MoveSet';
-import type { InputState } from '../entities/Fighter';
+import type { FighterState, InputState } from '../entities/Fighter';
 import { Fighter, NEUTRAL_INPUT } from '../entities/Fighter';
 import { CombatSystem } from '../combat/CombatSystem';
 import { Stickman } from '../entities/Stickman';
@@ -62,6 +63,11 @@ export type FightSceneOptions = {
   readonly onMatchEnd?: (result: MatchResult) => void;
   /** Appelé une fois pour quitter la scène (Échap, ou fin de match après le délai). */
   readonly onBack?: () => void;
+  /**
+   * Niveau de difficulté de l'IA qui pilote le joueur 2 (mode solo, T-024).
+   * `null` ou absent = joueur 2 piloté au clavier (mode 2 joueurs).
+   */
+  readonly ai?: Difficulty | null;
 };
 
 /** Phase interne de la scène. */
@@ -117,6 +123,8 @@ export class FightScene implements Scene {
   private readonly ctx: CanvasRenderingContext2D;
   private readonly input: Input;
   private readonly options: FightSceneOptions;
+  /** Contrôleur de l'IA du joueur 2 (`null` en mode 2 joueurs). */
+  private readonly ai: AIController | null;
   private readonly audio: AudioManager | null;
 
   /** Systèmes de simulation. */
@@ -157,6 +165,17 @@ export class FightScene implements Scene {
   /** Résultat du match (dernier round terminé). */
   private result: MatchResult | null = null;
 
+  /** État FSM du frame précédent, par combattant (détection d'entrée JUMP). */
+  private readonly prevState: [FighterState, FighterState] = ['IDLE', 'IDLE'];
+  /** Vrai si le combattant était au sol au frame précédent (détection d'atterrissage). */
+  private readonly prevGrounded: [boolean, boolean] = [true, true];
+  /** Compte de combo vu au frame précédent, par combattant (détection d'incrément). */
+  private readonly prevCombo: [number, number] = [0, 0];
+  /** Entrée special vue au frame précédent, par combattant (front montant). */
+  private readonly prevSpecial: [boolean, boolean] = [false, false];
+  /** Compteur de frames pour le throttling des trails de RUSH. */
+  private trailFrame = 0;
+
   /**
    * @param ctx Contexte 2D du canvas.
    * @param input Entrées clavier (partagées avec le `Game`).
@@ -167,6 +186,7 @@ export class FightScene implements Scene {
     this.input = input;
     this.options = options;
     this.audio = options.audio ?? null;
+    this.ai = options.ai != null ? new AIController(options.ai) : null;
 
     const cx = RESOLUTION.width / 2;
     this.fighters = [
@@ -197,6 +217,11 @@ export class FightScene implements Scene {
 
     this.combat.onHit((e) => this.onHit(e));
     this.combat.onKO((f) => this.onKO(f));
+  }
+
+  /** Contrôleur de l'IA du joueur 2 (`null` en mode 2 joueurs). */
+  get aiController(): AIController | null {
+    return this.ai;
   }
 
   /** Combattants [P1, P2] (lecture seule ; utile à l'IA — T-024 — et aux tests). */
@@ -236,6 +261,7 @@ export class FightScene implements Scene {
 
   /** Remet le combat à zéro : round 1, intro gelée, timer plein, BGM de combat. */
   enter(): void {
+    this.ai?.reset();
     this.phase = 'intro';
     this.introFrames = ROUND.introFreeze;
     this.roundEndFrames = 0;
@@ -252,6 +278,7 @@ export class FightScene implements Scene {
     this.combat.reset();
     this.hud.reset();
     this.particles.clear();
+    this.resetJuiceTrackers();
     this.shake.reset();
     this.flash.reset();
     this.resetHudState();
@@ -288,6 +315,7 @@ export class FightScene implements Scene {
     // 3. Simulation du combat (gère elle-même le hitstop).
     this.combat.step(this.inputs);
     const hitstop = this.combat.hitstop > 0;
+    this.juiceFeedback();
 
     // 4. Timer : une frame par pas de simulation, gelé pendant le hitstop.
     if (live && !hitstop) {
@@ -351,6 +379,15 @@ export class FightScene implements Scene {
    */
   private readInputs(index: number, live: boolean): void {
     const target = this.inputs[index]!;
+    if (index === 1 && this.ai !== null) {
+      // Mode solo : le joueur 2 est piloté par l'IA (les entrées clavier sont ignorées).
+      const aiInput = this.ai.think(this.fighters[1]!, this.fighters[0]!, live);
+      for (let i = 0; i < HELD_ACTIONS.length; i++) {
+        const action = HELD_ACTIONS[i]!;
+        target[action] = aiInput[action];
+      }
+      return;
+    }
     const player: PlayerId = index === 0 ? 'p1' : 'p2';
     for (let i = 0; i < HELD_ACTIONS.length; i++) {
       const action = HELD_ACTIONS[i]!;
@@ -391,12 +428,72 @@ export class FightScene implements Scene {
   }
 
   /**
+   * Juice de feedback (T-026) : SFX `jump` à l'entrée en l'air, `land` +
+   * poussière à l'atterrissage, `combo_tick` à chaque incrément de combo,
+   * `special_cast` sur front montant de l'input special, et trail de
+   * particules pendant un RUSH (throttlé par `PARTICLES.trailSpawnEvery`).
+   * Aucune allocation : tout passe par les traceurs pré-alloués.
+   */
+  private juiceFeedback(): void {
+    for (let i = 0; i < 2; i++) {
+      const f = this.fighters[i]!;
+      const state = f.state;
+
+      const prevCombo = this.prevCombo[i]!;
+      const prevSpecial = this.prevSpecial[i]!;
+      const wasGrounded = this.prevGrounded[i]!;
+      const prevState = this.prevState[i]!;
+
+      // Saut : entrée dans l'état JUMP.
+      if (state === 'JUMP' && prevState !== 'JUMP') this.audio?.playSfx('jump');
+
+      // Atterrissage : transition au sol false → true.
+      if (!wasGrounded && f.grounded) {
+        this.audio?.playSfx('land');
+        this.particles.spawnDust(f.x, f.y, FIGHTER_PALETTES[i]!.accent, undefined);
+      }
+
+      // Combo : incrément → tick sonore.
+      const combo = this.combat.comboCountOf(f);
+      if (combo > prevCombo) this.audio?.playSfx('combo_tick');
+      this.prevCombo[i] = combo;
+
+      // Special : front montant de l'input → cri du coup.
+      const special = this.inputs[i]!.special;
+      if (special && !prevSpecial) this.audio?.playSfx('special_cast');
+      this.prevSpecial[i] = special;
+
+      // RUSH : trail de particules throttlé (pool fixe, recyclage interne).
+      if (state === 'RUSH' && this.trailFrame % PARTICLES.trailSpawnEvery === 0) {
+        this.particles.spawnTrail(f.x, f.y - 40, FIGHTER_PALETTES[i]!.accent);
+      }
+
+      this.prevState[i] = state;
+      this.prevGrounded[i] = f.grounded;
+    }
+    this.trailFrame = (this.trailFrame + 1) % 1024;
+  }
+
+  /** Remet les traceurs de juice à zéro (nouveau round / entrée en scène). */
+  private resetJuiceTrackers(): void {
+    this.prevState[0] = 'IDLE';
+    this.prevState[1] = 'IDLE';
+    this.prevGrounded[0] = true;
+    this.prevGrounded[1] = true;
+    this.prevCombo[0] = 0;
+    this.prevCombo[1] = 0;
+    this.prevSpecial[0] = false;
+    this.prevSpecial[1] = false;
+    this.trailFrame = 0;
+  }
+
+  /**
    * Impact porté : SFX selon le coup, étincelles + texte de dégât, shake,
    * flash blanc sur coup lourd.
    * @param e Événement d'impact.
    */
   private onHit(e: HitEvent): void {
-    const sfx: SfxName = e.blocked ? 'block' : IMPACT_SFX[e.move.id] ?? 'punch_light';
+    const sfx: SfxName = e.blocked ? 'block' : IMPACT_SFX[e.move.id];
     this.audio?.playSfx(sfx);
 
     const victim = e.victim;
@@ -459,10 +556,12 @@ export class FightScene implements Scene {
 
   /** Enchaîne le round suivant : remise à zéro complète, intro gelée. */
   private startNextRound(): void {
+    this.ai?.reset();
     this.round = Math.min(this.round + 1, ROUND.maxRounds);
     this.combat.reset();
     this.hud.reset();
     this.particles.clear();
+    this.resetJuiceTrackers();
     this.timerFrames = ROUND.duration * TIMING.fixedStepHz;
     this.resetHudState();
     this.hud.sync(this.hudState);

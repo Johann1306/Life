@@ -2,16 +2,19 @@
  * Point d'entrée : instancie le Game, affiche le menu principal (T-021) ou
  * l'écran-titre de démo (`?stickmen`) et lance la boucle.
  *
- * Navigation (T-022) : une seule instance de MenuScene est créée et conservée ;
- * 'solo' et 'twoPlayers' remplacent la scène par un FightScene. Le délai de fin
- * de match est géré par le FightScene (FIGHT_SCENE.matchEndDelayFrames) qui
- * appelle `onBack` une fois ; comme Échap, `onBack` renvoie au menu via
- * `game.setScene(menu)`.
+ * Navigation (T-022, T-025) : une seule instance de MenuScene est créée et
+ * conservée ; 'solo' et 'twoPlayers' remplacent la scène par un FightScene.
+ * Le délai de fin de match est géré par le FightScene (matchEndDelayFrames)
+ * qui appelle `onMatchEnd` (stocke le résultat) puis `onBack` une fois.
+ * `onBack` ouvre le ResultScene si un résultat de match est en attente, sinon
+ * il renvoie au menu (Échap pendant le combat → Menu, pas Result).
  */
 import { Game } from './core/Game';
 import { TitleScene } from './scenes/TitleScene';
 import { MenuScene } from './scenes/MenuScene';
-import { FightScene } from './scenes/FightScene';
+import { FightScene, type MatchResult } from './scenes/FightScene';
+import { ResultScene } from './scenes/ResultScene';
+import { AI } from './config/GameConfig';
 import type { MenuItemId } from './scenes/MenuScene';
 import { createAudioManager } from './audio/AudioManager';
 
@@ -27,11 +30,19 @@ const audio = createAudioManager();
 
 /** Menu principal (instance unique, réutilisée à chaque retour). */
 let menu: MenuScene | null = null;
+/** Écran de résultat (instance unique, réutilisée à chaque retour). */
+let result: ResultScene | null = null;
+/** Option du menu ayant lancé le dernier combat ('solo' / 'twoPlayers'). */
+let lastFightItem: MenuItemId = 'solo';
+/** Résultat du dernier match terminé (`null` = aucun, ex. Échap en combat). */
+let lastMatchResult: MatchResult | null = null;
 
 /**
- * Retourne au menu principal (Échap en combat, fin de match).
+ * Retourne au menu principal et efface le résultat de match en attente
+ * (Échap pendant le combat → Menu, pas Result).
  */
 function backToMenu(): void {
+  lastMatchResult = null;
   if (!menu) {
     menu = new MenuScene(game.ctx, game.input, {
       onSelect: onMenuSelect,
@@ -42,15 +53,41 @@ function backToMenu(): void {
 }
 
 /**
- * Lance un combat ('solo' et 'twoPlayers' partagent le même FightScene :
- * l'IA du joueur 2 en mode solo est TODO T-024).
- * @param _item Option du menu ('solo' ou 'twoPlayers').
+ * Après un combat : ouvre le ResultScene si un résultat de match est en
+ * attente (fin de match), sinon retourne au menu (Échap pendant le combat).
  */
-function startFight(_item: MenuItemId): void {
+function afterMatch(): void {
+  const r = lastMatchResult;
+  if (r === null) {
+    backToMenu();
+    return;
+  }
+  lastMatchResult = null;
+  // Nouvelle instance à chaque match : `options.result` est figé à la
+  // construction. Pas de fuite : l'ancienne est détachable dès que le
+  // `Game.setScene` la remplace (aucun listener ni timer dans ResultScene).
+  result = new ResultScene(game.ctx, game.input, {
+    result: r,
+    onReplay: () => startFight(lastFightItem),
+    onMenu: backToMenu,
+  }, audio);
+  game.setScene(result);
+}
+
+/**
+ * Lance un combat ('solo' et 'twoPlayers' partagent le même FightScene :
+ * en mode solo, l'IA (T-024) pilote le joueur 2 au niveau
+ * {@link AI.defaultDifficulty}).
+ * @param item Option du menu ('solo' ou 'twoPlayers').
+ */
+function startFight(item: MenuItemId): void {
+  lastFightItem = item;
+  lastMatchResult = null;
   game.setScene(new FightScene(game.ctx, game.input, {
+    ai: item === 'solo' ? AI.defaultDifficulty : null,
     audio,
-    onMatchEnd: () => { /* délai de fin de match géré par le FightScene → onBack */ },
-    onBack: backToMenu,
+    onMatchEnd: (r: MatchResult) => { lastMatchResult = r; },
+    onBack: afterMatch,
   }));
 }
 

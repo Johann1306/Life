@@ -322,7 +322,7 @@ endroit.)
 - **Résumé de l'existant** : _(à remplir par l'Explorateur)_
 - **Plan d'implémentation** : _(à remplir par le Planificateur)_
 - **Critères d'acceptation** : contrôleur IA qui pilote le fighter 2 : approche, attaque, block, retraite, combo basique. Difficulté paramétrable (easy/normal/hard) via probabilités et temps de réaction. L'IA se déplace, attaque, block parfois, ne reste pas collée au joueur. Challenge crédible en normal.
-- **Statut** : TODO
+- **Statut** : DONE (2026-12-22) (revue APPROVED ; npm test 22 suites OK ; nits non bloquants : behavior evade jamais entré, reset non-live ne vide pas comboIndex, check 16c sensible aux seeds)
 
 #### T-025 — ResultScene et flux complet
 - **Fichier(s) cible(s)** : `src/scenes/ResultScene.ts`
@@ -330,7 +330,7 @@ endroit.)
 - **Résumé de l'existant** : _(à remplir par l'Explorateur)_
 - **Plan d'implémentation** : _(à remplir par le Planificateur)_
 - **Critères d'acceptation** : écran de résultat avec « WINNER / PLAYER 1 / PLAYER 2 », boutons Rejouer / Menu, animation néon. Flux complet Menu → Fight → Result → Menu. Un round complet se joue, le gagnant s'affiche, on peut rejouer ou revenir au menu sans fuite mémoire.
-- **Statut** : TODO
+- **Statut** : DONE (2026-12-22) (revue APPROVED ; ResultScene.ts néon pre-rasterisé, nav circulaire P1/P2, fired guard ; tests/result-scene.unit.mjs 31 assertions, cycle complet KO réel ; npm test + e2e OK)
 
 #### T-026 — Polish et tuning final
 - **Fichier(s) cible(s)** : `src/config/GameConfig.ts` + retouches ponctuelles
@@ -338,7 +338,7 @@ endroit.)
 - **Résumé de l'existant** : _(à remplir par l'Explorateur)_
 - **Plan d'implémentation** : _(à remplir par le Planificateur)_
 - **Critères d'acceptation** : passe de tuning sur timings, vitesses, dégâts, effets. Passe de bug fixing. Ajout de juice (hitstop plus marqué, particules plus généreuses, sons plus punchy). Le jeu « sent » bon : les coups ont du poids, les combos sont gratifiants, le jeu est fun en solo et à 2.
-- **Statut** : TODO
+- **Statut** : DONE (2026-12-22) (revue APPROVED ; hitstop [3,6], DAMAGE.special 14, particules +40%, SFX jump/land/combo_tick/special_cast branchés, dust à l'atterrissage, trail RUSH, WebAudio punchifié ; npm test + e2e OK)
 
 ---
 

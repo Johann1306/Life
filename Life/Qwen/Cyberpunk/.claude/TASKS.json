@@ -427,6 +427,43 @@
       "summary": "FightScene.ts : scène de combat (classe FightScene implements Scene) — 2 Fighter, CombatSystem, HUD, Arena, caméra parallaxe ; phases intro/fight/roundEnd/matchEnd ; HitEvent → ParticleSystem/ScreenShake/Flash/SFX ; victoire KO ou timer 0 (meilleur de ROUND.roundsToWin) ; onMatchEnd(MatchResult) une fois, onBack après FIGHT_SCENE.matchEndDelayFrames ; Échap → menu ; zéro allocation par frame ; GameConfig FIGHT_SCENE ; main.ts câble solo/twoPlayers ; correctif perf MenuScene (sprites néon offscreen) → e2e 60.2 fps ; tests/fight-scene.unit.mjs (33 assertions). npm test 1053 OK / 0 FAIL. Validé 2026-12-21.",
       "plan": null,
       "review": "APPROVED"
+    },
+    {
+      "id": "T-024",
+      "title": "IA adversaire (mode solo)",
+      "phase": 10,
+      "files": [
+        "src/ai/AIController.ts",
+        "src/config/GameConfig.ts",
+        "src/scenes/FightScene.ts",
+        "src/main.ts",
+        "tests/ai-controller.unit.mjs",
+        "package.json"
+      ],
+      "depends_on": [
+        "T-010",
+        "T-015"
+      ],
+      "status": "DONE",
+      "summary": "AIController.ts : IA plan-and-execute avec reaction gate (AI_PROFILES easy/normal/hard), behaviors idle/approach/retreat/attack/block, hysteresse d espacement, combos via comboIndex, block gate grounded, reset() sur enter/startNextRound. FightScene accepte ai?: Difficulty|null, main.ts passe AI.defaultDifficulty en solo. tests/ai-controller.unit.mjs (16 blocs, KO reel sur P1 idle). npm test 22 suites OK.",
+      "plan": null,
+      "review": "APPROVED (nits non bloquants : behavior evade jamais entre, reset non-live ne vide pas comboIndex, check 16c sensible aux seeds)"
+    },
+    {
+      "id": "T-025",
+      "title": "ResultScene et flux complet",
+      "phase": 10,
+      "status": "DONE",
+      "summary": "ResultScene.ts : ecran resultat neon (WINNER/DRAW, score, Rejouer/Menu nav circulaire P1+P2, fired guard, sprites pre-rasterises). main.ts : lastFightItem/lastMatchResult + dispatcher afterMatch. tests/result-scene.unit.mjs (31 assertions, cycle KO reel).",
+      "review": "APPROVED"
+    },
+    {
+      "id": "T-026",
+      "title": "Polish et tuning final",
+      "phase": 10,
+      "status": "DONE",
+      "summary": "Tuning : TIMING.hitstop [3,6], DAMAGE.special 14, PARTICLES impactCount 20/koCount 72/trailSpawnEvery 2. Juice : FightScene.juiceFeedback (SFX jump/land/combo_tick/special_cast, dust atterissage, trail RUSH), WebAudioBackend SFX punchifies, fallback punch_light supprime, sfx type SfxName.",
+      "review": "APPROVED"
     }
   ]
 }
