@@ -24,15 +24,18 @@
  */
 import type { FighterState } from './Fighter';
 import { Fighter } from './Fighter';
-import { RENDER, SKELETON } from '../config/GameConfig';
+import { ANIMATION, RENDER, SKELETON } from '../config/GameConfig';
 import type { FighterPalette } from '../config/Colors';
 import type { Vec2 } from '../core/Math';
 import type { SkeletonStyle } from '../animation/Skeleton';
-import { drawSkeleton } from '../animation/Skeleton';
+import { drawGhosts, drawSkeleton } from '../animation/Skeleton';
 import type { Clip } from '../animation/Clip';
 import { Animator } from '../animation/Animator';
 import type { Pose } from '../animation/Pose';
-import { armRaisedPose, clonePose, idlePose } from '../animation/Pose';
+import { clonePose, copyPose, idlePose } from '../animation/Pose';
+import { LOCOMOTION_CLIPS, MOVE_CLIPS } from '../animation/MoveClips';
+import type { AttackMoveKey } from '../config/GameConfig';
+import { Trail } from '../effects/Trail';
 
 /**
  * Fabrique un clip mono-pose : keyframe unique à t = 0 et t = 1 (même pose),
@@ -197,58 +200,30 @@ const BASE_POSES = {
  * - HITSTUN : buste en arrière ; RUSH : buste penché en avant.
  */
 const STATE_CLIPS: Record<FighterState, Clip> = Object.freeze({
-  IDLE: Object.freeze({
-    keyframes: Object.freeze([
-      { time: 0, pose: idlePose(), easing: (t: number) => t },
-      { time: 0.5, pose: armRaisedPose(), easing: (t: number) => t },
-      { time: 1, pose: idlePose(), easing: (t: number) => t },
-    ]),
-  }),
-  WALK: Object.freeze({
-    keyframes: Object.freeze([
-      { time: 0, pose: translated(idlePose(), 0, 2), easing: (t: number) => t },
-      { time: 0.5, pose: (() => {
-        const p = idlePose();
-        p.kneeL = at(-28, 30);
-        p.footL = at(-42, 58);
-        p.kneeR = at(6, 32);
-        p.footR = at(30, SKELETON.footDropPx);
-        return p;
-      })(), easing: (t: number) => t },
-      { time: 1, pose: translated(idlePose(), 0, 2), easing: (t: number) => t },
-    ]),
-  }),
+  // V2.2 : idle (garde montante/descendante), marche (4 poses + bob), saut,
+  // hitstun et KO viennent de la bibliothèque de clips (MoveClips).
+  IDLE: LOCOMOTION_CLIPS.idle.clip,
+  WALK: LOCOMOTION_CLIPS.walk.clip,
   CROUCH: staticClip(BASE_POSES.crouch),
-  JUMP: staticClip((() => {
-    const p = idlePose();
-    p.kneeL = at(-28, 10);
-    p.kneeR = at(28, 10);
-    p.footL = at(-14, 30);
-    p.footR = at(32, 26);
-    p.elbowL = at(-40, -52);
-    p.elbowR = at(40, -52);
-    p.handL = at(-54, -78);
-    p.handR = at(54, -78);
-    return p;
-  })()),
+  JUMP: LOCOMOTION_CLIPS.jump.clip,
   ATTACK: staticClip(BASE_POSES.attack),
-  HITSTUN: staticClip(BASE_POSES.hitstun),
+  HITSTUN: LOCOMOTION_CLIPS.hitstun.clip,
   BLOCKSTUN: staticClip(BASE_POSES.guard),
   RUSH: staticClip(BASE_POSES.rush),
-  KO: staticClip(BASE_POSES.ko),
+  KO: LOCOMOTION_CLIPS.ko.clip,
 });
 
-/** Durées (secondes) des clips bouclants par état. */
+/** Durées (secondes) des clips par état (V2.2 : issues de MoveClips). */
 const LOOP_DURATIONS: Record<FighterState, number> = Object.freeze({
-  IDLE: 2.4,
-  WALK: 0.8,
+  IDLE: LOCOMOTION_CLIPS.idle.durationSec,
+  WALK: LOCOMOTION_CLIPS.walk.durationSec,
   CROUCH: 0.5,
-  JUMP: 0.5,
+  JUMP: LOCOMOTION_CLIPS.jump.durationSec,
   ATTACK: 0.5,
-  HITSTUN: 0.5,
+  HITSTUN: LOCOMOTION_CLIPS.hitstun.durationSec,
   BLOCKSTUN: 0.5,
   RUSH: 0.5,
-  KO: 0.5,
+  KO: LOCOMOTION_CLIPS.ko.durationSec,
 });
 
 /** États dont le clip boucle. */
@@ -265,6 +240,16 @@ export class Stickman {
   private readonly fighter: Fighter;
   private readonly animator: Animator;
   private readonly style: SkeletonStyle;
+  /** Traînées lumineuses des membres rapides (V2.2). */
+  private readonly trail: Trail;
+  /** Style de trait des traînées (alloué une fois). */
+  private readonly trailStyle: { color: string; lineWidth: number; scale: number; origin: Vec2 };
+  /** Historique de poses fantômes, du plus récent au plus ancien (V2.2). */
+  private readonly ghosts: Pose[];
+  /** Poses fantômes déjà alimentées (ordre d'affichage : ancien → récent). */
+  private ghostCount = 0;
+  /** `true` pendant qu'un clip de move (playMove) tourne. */
+  private movePlaying = false;
   /** État logique vu au dernier `update` (détection de changement). */
   private prevState: FighterState;
   /** Garde active (état libre + `blocking`) au dernier `update` : le clip de
@@ -288,6 +273,8 @@ export class Stickman {
   constructor(fighter: Fighter, palette: FighterPalette) {
     this.fighter = fighter;
     this.animator = new Animator();
+    this.trail = new Trail();
+    this.ghosts = Array.from({ length: ANIMATION.ghostCount }, () => idlePose());
     this.prevState = fighter.state;
     this.style = {
       core: palette.core,
@@ -296,6 +283,12 @@ export class Stickman {
       scale: RENDER.stickmanScale,
       origin: { x: fighter.x, y: Stickman.hipY(fighter.y) },
       glowBlur: RENDER.glowBlur,
+    };
+    this.trailStyle = {
+      color: palette.glow,
+      lineWidth: RENDER.limbWidth,
+      scale: RENDER.stickmanScale,
+      origin: this.style.origin,
     };
     this.playState(fighter.state, this.fighter.blocking && FREE_STATES.has(fighter.state));
   }
@@ -320,6 +313,41 @@ export class Stickman {
     }
     this.prevGuard = guard;
     this.animator.update(dt);
+
+    // V2.2 : traînées (membres rapides) + historique fantôme (dash/finisher).
+    this.trail.push(this.animator.currentPose());
+    this.recordGhost();
+    if (this.movePlaying && this.animator.finished) {
+      this.movePlaying = false;
+      this.playState(this.fighter.state, this.fighter.blocking && FREE_STATES.has(this.fighter.state));
+    }
+  }
+
+  /**
+   * Décale l'historique des fantômes d'une frame et y place la pose courante
+   * (clone, buffer pré-alloué). Aucune allocation.
+   */
+  private recordGhost(): void {
+    const last = this.ghosts[this.ghosts.length - 1];
+    if (last === undefined) return;
+    for (let i = this.ghosts.length - 1; i > 0; i--) {
+      copyPose(this.ghosts[i - 1] as Pose, this.ghosts[i] as Pose);
+    }
+    copyPose(this.animator.currentPose(), last);
+    this.ghostCount = Math.min(this.ghostCount + 1, this.ghosts.length);
+  }
+
+  /**
+   * Joue le clip d'un move (V2.2) : clip non bouclant, blend
+   * {@link ANIMATION.transitionToAttack} frames. À la fin du clip, le Stickman
+   * revient automatiquement au clip de l'état logique au prochain `update`.
+   * @param key Move à jouer (voir {@link MOVE_CLIPS}).
+   */
+  playMove(key: AttackMoveKey): void {
+    const set = MOVE_CLIPS[key];
+    if (set === undefined) return;
+    this.movePlaying = true;
+    this.animator.playBlend(set.clip, set.durationSec, false, 1, ANIMATION.transitionToAttack);
   }
 
   /**
@@ -339,6 +367,10 @@ export class Stickman {
       ctx.scale(-1, 1);
     }
     drawSkeleton(ctx, this.animator.currentPose(), this.style);
+    // V2.2 : fantômes (dash/finisher) puis traînées lumineuses, en additif.
+    // Dessinés APRÈS le squelette pour ne pas décaler l'ordre des tracés.
+    if (this.ghostCount > 1) drawGhosts(ctx, this.ghosts, this.style);
+    this.trail.render(ctx, this.trailStyle);
     ctx.restore();
   }
 

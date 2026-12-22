@@ -214,7 +214,80 @@ export const ANIMATION = {
   breathAmplitude: 0.02,
   /** Fréquence de la respiration procédurale en Hz (période = 1 / hz). */
   breathPeriodHz: 0.4,
+  /** Overshoot de la pose strike au-delà de la cible (V2.2, 0.15 = +15 %). */
+  overshootAmount: 0.15,
+  /** Frames d'overshoot ressort autour de l'impact (V2.2). */
+  overshootFrames: 4,
+  /** Nombre de frames de traînée conservées par membre rapide (V2.2). */
+  trailFrames: 3,
+  /** Vitesse (px écran / frame) au-delà de laquelle un membre laisse une traînée. */
+  trailSpeedPx: 2.5,
+  /** Nombre de copies fantômes du squelette pendant dash/finisher (V2.2). */
+  ghostCount: 3,
+  /** Alpha de la copie fantôme la plus proche du combattant (V2.2). */
+  ghostAlphaNear: 0.45,
+  /** Alpha de la copie fantôme la plus éloignée (V2.2). */
+  ghostAlphaFar: 0.08,
+  /** Durée (secondes) d'un cycle de marche complet (4 poses). */
+  walkCycleSec: 0.72,
+  /** Durée (secondes) d'une garde montante/descendante en idle. */
+  idleGuardSec: 1.6,
+  /** Durée (secondes) d'un clip de saut / atterrissage. */
+  jumpClipSec: 0.36,
+  /** Durée (secondes) d'un clip d'hitstun. */
+  hitstunClipSec: 0.3,
+  /** Durée (secondes) d'un clip de knockdown (rotation complète). */
+  knockdownClipSec: 0.5,
+  /** Durée (secondes) d'un clip de KO (chute + rebond). */
+  koClipSec: 0.9,
 } as const;
+
+/**
+ * Clé d'attaque fine (V2.2) : un clip par move, avec silhouette propre.
+ * Les 10 moves du plan V2.2/V2.3 (3 poings, 3 pieds, dash, saut, spécial, rush).
+ */
+export type AttackMoveKey =
+  | 'jab' | 'cross' | 'uppercut'
+  | 'sweep' | 'highKick' | 'roundhouse'
+  | 'dashAttack' | 'jumpAttack'
+  | 'projectile' | 'rushSuper';
+
+/** Nom de clip d'animation par {@link AttackMoveKey}. */
+export const ATTACK_MOVE_CLIP_NAMES: Readonly<Record<AttackMoveKey, string>> = {
+  jab: 'attack_jab',
+  cross: 'attack_cross',
+  uppercut: 'attack_uppercut',
+  sweep: 'attack_sweep',
+  highKick: 'attack_high_kick',
+  roundhouse: 'attack_roundhouse',
+  dashAttack: 'attack_dash',
+  jumpAttack: 'attack_jump',
+  projectile: 'attack_projectile',
+  rushSuper: 'attack_rush_super',
+};
+
+/**
+ * Frame data d'animation par move (V2.2) : frames de windup (anticipation),
+ * strike (actif, snap) et recovery (retour amorti) à 60 Hz. Sert de timing aux
+ * clips de {@link ATTACK_MOVE_CLIP_NAMES} ; la frame data de combat effective
+ * arrive en V2.3 (table PLAN_V2).
+ */
+export const MOVE_CLIP_FRAMES: Readonly<Record<AttackMoveKey, {
+  readonly windup: number;
+  readonly strike: number;
+  readonly recovery: number;
+}>> = {
+  jab: { windup: 3, strike: 3, recovery: 6 },
+  cross: { windup: 4, strike: 4, recovery: 9 },
+  uppercut: { windup: 6, strike: 5, recovery: 16 },
+  sweep: { windup: 5, strike: 4, recovery: 10 },
+  highKick: { windup: 6, strike: 5, recovery: 12 },
+  roundhouse: { windup: 8, strike: 6, recovery: 18 },
+  dashAttack: { windup: 4, strike: 6, recovery: 14 },
+  jumpAttack: { windup: 3, strike: 6, recovery: 8 },
+  projectile: { windup: 12, strike: 2, recovery: 20 },
+  rushSuper: { windup: 8, strike: 10, recovery: 24 },
+};
 
 /** Tailles et positions des zones de détection (px, relatives au hip). */
 export const HITBOX = {

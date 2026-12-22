@@ -2,7 +2,7 @@
  * Squelette du stickman (T-007) : pose par défaut, copie sûre et rendu néon
  * deux passes (glow additif puis trait plein).
  */
-import { RENDER, SKELETON } from '../config/GameConfig';
+import { ANIMATION, RENDER, SKELETON } from '../config/GameConfig';
 import type { JointId } from '../config/GameConfig';
 import type { Vec2 } from '../core/Math';
 
@@ -65,6 +65,66 @@ export function defaultSkeleton(): Skeleton {
     out[id] = { x: p.x, y: p.y };
   }
   return out;
+}
+
+/**
+ * Dessine une copie « fantôme » du squelette (V2.2) : trait additif unique,
+ * sans glow ni transformation, à alpha donné. Sert aux ghosts de dash et de
+ * finisher (V2.4/V2.6). Aucune `save`/`restore`, aucun `translate`/`scale`.
+ * @param ctx Contexte canvas cible.
+ * @param joints Positions des articulations (unités logiques).
+ * @param style Style de rendu (seul `glow`, `lineWidth`, `scale` et `origin` sont lus).
+ * @param alpha Opacité de la copie (0..1).
+ */
+export function drawGhost(
+  ctx: CanvasRenderingContext2D,
+  joints: Skeleton,
+  style: SkeletonStyle,
+  alpha: number,
+): void {
+  if (alpha <= 0) return;
+  const px = (id: JointId): number => style.origin.x + joints[id].x * style.scale;
+  const py = (id: JointId): number => style.origin.y + joints[id].y * style.scale;
+
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = style.glow;
+  ctx.lineWidth = style.lineWidth;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.globalAlpha = alpha;
+  ctx.beginPath();
+  for (const [a, b] of BONES) {
+    ctx.moveTo(px(a), py(a));
+    ctx.lineTo(px(b), py(b));
+  }
+  ctx.arc(px('head'), py('head'), SKELETON.headRadius * style.scale, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+/**
+ * Dessine `N` copies fantômes d'un historique de poses (V2.2) : la copie la
+ * plus récente est la plus opaque ({@link ANIMATION.ghostAlphaNear} →
+ * {@link ANIMATION.ghostAlphaFar}). Aucune allocation si `poses` est pré-alloué.
+ * @param ctx Contexte canvas cible.
+ * @param poses Historique de poses, du plus récent au plus ancien.
+ * @param style Style de rendu (voir {@link drawGhost}).
+ */
+export function drawGhosts(
+  ctx: CanvasRenderingContext2D,
+  poses: readonly Skeleton[],
+  style: SkeletonStyle,
+): void {
+  const n = Math.min(poses.length, ANIMATION.ghostCount);
+  const near = ANIMATION.ghostAlphaNear;
+  const far = ANIMATION.ghostAlphaFar;
+  for (let i = 0; i < n; i++) {
+    const pose = poses[i];
+    if (pose === undefined) continue;
+    const t = n <= 1 ? 0 : i / (n - 1);
+    drawGhost(ctx, pose, style, near + (far - near) * t);
+  }
 }
 
 /**

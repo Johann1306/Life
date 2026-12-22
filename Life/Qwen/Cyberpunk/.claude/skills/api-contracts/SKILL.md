@@ -540,5 +540,81 @@ ultérieurs sont ignorés jusqu'au prochain `enter()`.
   listener/timer, pas de fuite) ; `onReplay` relance `startFight(lastFightItem)`,
   `onMenu`/Échap → `backToMenu()` (qui vide aussi le résultat en attente).
 
+## V2.2 — Système de clips d'animations
+
+### src/core/Math.ts
+- `springOvershoot(t, overshoot, peak, tail): number` — easing « ressort » :
+  ease-out cubic jusqu'à la cible (atteinte exactement en `t = peak`), bosse
+  sin²→linéaire dépassant la cible de `overshoot` au pic, retour exact à 1 en
+  `t = 1`. Utilisé pour le snap d'impact des clips de move.
+
+### src/config/GameConfig.ts
+- `type AttackMoveKey = 'jab' | 'cross' | 'uppercut' | 'sweep' | 'highKick' |
+  'roundhouse' | 'dashAttack' | 'jumpAttack' | 'projectile' | 'rushSuper'` —
+  les 10 moves d'attaque (indépendant de l'ancien `MoveClipKey`, conservé).
+- `ATTACK_MOVE_CLIP_NAMES: Record<AttackMoveKey, string>` — noms de clips
+  (`attack_jab`, …) pour l'audio/debug.
+- `MOVE_CLIP_FRAMES: Record<AttackMoveKey, { windup; strike; recovery }>` —
+  durée de chaque pose clé en frames (60 Hz) ; `durationSec = somme / 60`.
+- `ANIMATION` (champs ajoutés) : `overshootAmount` (0.15), `overshootFrames`
+  (4), `trailFrames` (3), `trailSpeedPx` (2.5), `ghostCount` (3),
+  `ghostAlphaNear` (0.45), `ghostAlphaFar` (0.08), `walkCycleSec` (0.72),
+  `idleGuardSec` (1.6), `jumpClipSec` (0.36), `hitstunClipSec` (0.3),
+  `knockdownClipSec` (0.5), `koClipSec` (0.9).
+
+### src/animation/Pose.ts
+- `copyPose(src: Pose, dst: Pose): void` — copie in-place (zéro allocation).
+- `lerpPose(a: Pose, b: Pose, t: number, out?: Pose): Pose` — interpolation
+  composant par composant (squash inclus) ; `out` réutilisable.
+- `rotatePose(pose: Pose, pivot: JointId, angle: number, out?: Pose): Pose` —
+  rotation rigide autour d'une articulation (knockdown).
+
+### src/animation/Poses.ts (nouveau)
+Bibliothèque de poses en px écran (avant = +x, hip à l'origine).
+- `type MoveKeyPoses = { windup; strike; recover; settle }` (poses en px).
+- `MOVE_KEY_POSES: Record<AttackMoveKey, MoveKeyPoses>` — 10 moves × 4 poses.
+  Le windup est dérivé du strike (extrémités racornies 45 %, buste replié
+  16 px, squash ×0.88/×1.08) ; le recover est un retour amorti (t = 0.55).
+- `walkCyclePoses(): readonly Pose[]` — cycle 4 poses (contact, passing,
+  contact inverse, passing) avec bob du bassin.
+- `guardPose(up: boolean)`, `jumpPose()`, `landingPose()`,
+  `hitstunPose(amount = 1)`, `knockdownPose(angle = π/2)`, `koPose()` —
+  poses utilitaires (garde haute/basse, saut, atterrissage squash, stun,
+  chute, KO au sol).
+- Re-exporte `idlePose`.
+
+### src/animation/MoveClips.ts (nouveau)
+- `type MoveClipSet = { clip: Clip; durationSec: number }`.
+- `MOVE_CLIPS: Record<AttackMoveKey, MoveClipSet>` — clip 5 keyframes par
+  move : windup@0 (easing spring), strike@peak (hold linéaire),
+  strike@(windup+strike)/total (easeOutCubic), recover (easeOutQuad),
+  settle@1.
+- `LOCOMOTION_CLIPS: Record<LocomotionState, MoveClipSet>` où
+  `type LocomotionState = 'idle' | 'walk' | 'jump' | 'landing' | 'hitstun' |
+  'knockdown' | 'ko'` — idle = boucle garde basse/haute, walk = cycle 4 poses,
+  ko = pose au sol + rebond squash.
+
+### src/animation/Skeleton.ts
+- `drawGhost(ctx, joints, style, alpha): void` — dessine un squelette en
+  additif ('lighter'), sans save/restore ni translate/scale (le ctx doit déjà
+  être transformé).
+- `drawGhosts(ctx, poses: readonly Pose[], style): void` — `ANIMATION.ghostCount`
+  copies fantômes, alpha décroissant near→far (API prête pour V2.4/V2.6).
+
+### src/effects/Trail.ts (nouveau)
+- `type TrailStyle = { color; lineWidth; scale; origin }`.
+- `class Trail` — traînées des 5 extrémités (`handL/R`, `footL/R`, `head`) :
+  `push(pose)` chaque frame (ne trace que les articulations dont le
+  déplacement ≥ `trailSpeedPx` px/frame), `render(ctx, style)` en composite
+  'lighter' avec fondu, `clear()`, `get isEmpty`. Buffers pré-alloués
+  (zéro allocation par frame).
+
+### src/entities/Stickman.ts
+- `playMove(key: AttackMoveKey): void` — joue le clip du move
+  (`MOVE_CLIPS[key]`) en blend `ANIMATION.transitionToAttack`, puis revient
+  automatiquement au clip de l'état courant quand le clip se termine.
+- Le rendu dessine fantômes puis traînées APRÈS le squelette (ordre des appels
+  de draw garanti pour les tests existants).
+
 ## À documenter ici (phases suivantes)
 ParticleSystem (`spawnBurst`).

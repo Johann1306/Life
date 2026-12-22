@@ -155,6 +155,31 @@ export function easeOutExpo(t: number): number {
 }
 
 /**
+ * Courbe « ressort » (V2.2) : voyage en ease-out cubic jusqu'à la cible, avec
+ * un dépassement (overshoot) de `overshoot` au pic (`peak`), puis une queue
+ * linéaire de `tail` (progression normalisée) qui retombe exactement à 1.
+ * Utilisée pour le snap d'un coup à l'impact.
+ * @param t Progression normalisée (clampée dans [0, 1]).
+ * @param overshoot Amplitude du dépassement (0.15 = +15 % au pic).
+ * @param peak Progression (0..1) du pic (frame d'impact).
+ * @param tail Longueur normalisée de la queue après le pic (≤ 1 - peak).
+ * @returns Progression (0 → 1, bosse > 1 autour de `peak`).
+ */
+export function springOvershoot(t: number, overshoot: number, peak: number, tail: number): number {
+  if (t <= 0) return 0;
+  if (t >= 1) return 1;
+  const p = peak <= 0 ? 1 : Math.min(peak, 1);
+  // La cible (1) est atteinte exactement en t = p : le pic dépasse 1 de `overshoot`.
+  const base = easeOutCubic(Math.min(t / p, 1));
+  const w = tail <= 0 ? 0 : Math.min(tail, 1 - p);
+  // Bosse lisse : sin² jusqu'au pic, puis retombe linéairement sur `w`.
+  const bump = t <= p
+    ? Math.sin((Math.PI * t) / (2 * p)) ** 2
+    : Math.max(0, 1 - (t - p) / w);
+  return base + overshoot * Math.max(0, bump);
+}
+
+/**
  * Nombre aléatoire dans `[0, max)` (alias de {@link randRange} avec min = 0).
  * @param max Borne haute (exclue).
  * @returns Valeur aléatoire.
