@@ -75,15 +75,19 @@ export function defaultSkeleton(): Skeleton {
  * @param joints Positions des articulations (unités logiques).
  * @param style Style de rendu (seul `glow`, `lineWidth`, `scale` et `origin` sont lus).
  * @param alpha Opacité de la copie (0..1).
+ * @param originX Abscisse d'origine de la copie en px écran (défaut
+ *   `style.origin.x`). Permet de décaler les fantômes dans le sens du
+ *   mouvement sans muter le style partagé.
  */
 export function drawGhost(
   ctx: CanvasRenderingContext2D,
   joints: Skeleton,
   style: SkeletonStyle,
   alpha: number,
+  originX = style.origin.x,
 ): void {
   if (alpha <= 0) return;
-  const px = (id: JointId): number => style.origin.x + joints[id].x * style.scale;
+  const px = (id: JointId): number => originX + joints[id].x * style.scale;
   const py = (id: JointId): number => style.origin.y + joints[id].y * style.scale;
 
   ctx.globalCompositeOperation = 'lighter';
@@ -108,22 +112,34 @@ export function drawGhost(
  * plus récente est la plus opaque ({@link ANIMATION.ghostAlphaNear} →
  * {@link ANIMATION.ghostAlphaFar}). Aucune allocation si `poses` est pré-alloué.
  * @param ctx Contexte canvas cible.
- * @param poses Historique de poses, du plus récent au plus ancien.
+ * @param poses Historique de poses, du plus ancien au plus récent (seules les
+ *   `count` premières entrées sont enregistrées ; le reste est du buffer mort).
  * @param style Style de rendu (voir {@link drawGhost}).
+ * @param xs Abscisses d'origine (px écran) de chaque copie, dans le même ordre
+ *   que `poses` (défaut : toutes à `style.origin.x`, i.e. superposées au corps).
+ * Seules les `count` PREMIÈRES entrées de `poses` sont dessinées : un buffer
+ * pré-alloué (slots non encore écrits, souvent remplis d'une pose idle) ne
+ * produit pas de bonhomme fantôme figé au point de spawn.
+ * @param count Nombre de fantômes réellement enregistrés à dessiner (défaut :
+ *   {@link ANIMATION.ghostCount}, borné à `poses.length`).
  */
 export function drawGhosts(
   ctx: CanvasRenderingContext2D,
   poses: readonly Skeleton[],
   style: SkeletonStyle,
+  xs?: readonly number[],
+  count: number = Math.min(poses.length, ANIMATION.ghostCount),
 ): void {
-  const n = Math.min(poses.length, ANIMATION.ghostCount);
+  const n = Math.max(0, Math.min(count, poses.length));
   const near = ANIMATION.ghostAlphaNear;
   const far = ANIMATION.ghostAlphaFar;
-  for (let i = 0; i < n; i++) {
-    const pose = poses[i];
+  for (let k = 0; k < n; k++) {
+    const pose = poses[k];
     if (pose === undefined) continue;
-    const t = n <= 1 ? 0 : i / (n - 1);
-    drawGhost(ctx, pose, style, near + (far - near) * t);
+    // k = 0 → l'entrée la plus ancienne (faible alpha) ; k = n-1 → la plus
+    // récente (alpha fort).
+    const t = n <= 1 ? 0 : 1 - k / (n - 1);
+    drawGhost(ctx, pose, style, far + (near - far) * t, xs?.[k]);
   }
 }
 

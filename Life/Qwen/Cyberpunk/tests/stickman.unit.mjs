@@ -310,6 +310,80 @@ const STATES = ['IDLE', 'WALK', 'CROUCH', 'JUMP', 'ATTACK', 'HITSTUN', 'BLOCKSTU
   check('100 cycles update+render sans exception', threw === null, String(threw));
 }
 
+// --- 7. Fantômes : uniquement pendant un mouvement rapide (rush/dash) ----------
+{
+  const { ANIMATION } = await import(pathToFileURL(join(out, 'config', 'GameConfig.js')).href);
+  const palette = { core: '#ff2040', glow: '#ff00ff', accent: '#ffff00' };
+  const strokes = (ctx) => ctx.calls.filter((c) => c.name === 'stroke').length;
+
+  // Idle + marche (4.5 px/frame < ANIMATION.ghostSpeedPx) : aucun fantôme.
+  const f = new Fighter('p1', 480, 1);
+  const s = new Stickman(f, palette);
+  const idleCtx = makeCtx();
+  for (let i = 0; i < 10; i++) { f.applyInput(input({})); f.update(DT); s.update(DT); }
+  s.render(idleCtx);
+  check('idle : aucun fantôme (2 strokes = squelette seul)', strokes(idleCtx) === 2, `strokes=${strokes(idleCtx)}`);
+  const walkCtx = makeCtx();
+  for (let i = 0; i < 10; i++) { f.applyInput(input({ moveRight: true })); f.update(DT); s.update(DT); }
+  s.render(walkCtx);
+  check('marche : aucun fantôme (pas de double contour)', strokes(walkCtx) === 2, `strokes=${strokes(walkCtx)}`);
+
+  // Rush (dash, 12 px/frame) : fantômes dessinés et décalés dans le sens du mouvement.
+  const rushCtx = makeCtx();
+  for (let i = 0; i < 5; i++) { f.applyInput(input({ rush: true })); f.update(DT); s.update(DT); }
+  check('rush : état RUSH atteint', f.state === 'RUSH', `state=${f.state}`);
+  s.render(rushCtx);
+  check('RUSH : fantômes dessinés (2 + ghostCount strokes)',
+    strokes(rushCtx) === 2 + ANIMATION.ghostCount, `strokes=${strokes(rushCtx)}`);
+  // Décalage : chaque fantôme est ancré à un x passé différent (derrière le
+  // corps), donc les cercles de tête (arc) portent des x distincts.
+  const arcX = rushCtx.calls.filter((c) => c.name === 'arc').map((c) => c.args[0]);
+  check('RUSH : fantômes décalés (têtes à des x distincts)',
+    arcX.length === 1 + ANIMATION.ghostCount && new Set(arcX).size >= 2,
+    JSON.stringify(arcX));
+
+  // Buffer partiellement rempli : aucun bonhomme idle figé au spawn. Au 1er
+  // frame de dash, 1 seule pose est enregistrée → 0 fantôme (ghostCount > 1
+  // exigé) ; les slots non écrits (idlePose @ spawn) ne sont jamais dessinés.
+  const f2 = new Fighter('p1', 480, 1);
+  const s2 = new Stickman(f2, palette);
+  const firstCtx = makeCtx();
+  f2.applyInput(input({ rush: true })); f2.update(DT); s2.update(DT); s2.render(firstCtx);
+  check('1er frame de dash : pas de fantôme idle au spawn (1 arc = tête seule)',
+    strokes(firstCtx) === 2, `strokes=${strokes(firstCtx)}`);
+
+  // Miroir (facing -1) : le miroir du ctx (scale(-1,1)) ne doit PAS déplacer
+  // les fantômes en espace écran. Deux combattants parcourant la même trajectoire
+  // monde (480 → 540, 10 px/frame) doivent produire les mêmes x écran de tête,
+  // sinon le scale(-1,1) reflète la traîne (x écran = 2·corps - x monde) et le
+  // ghost est « éjecté » de l'autre côté du corps.
+  const traj = (facing) => {
+    const fx = new Fighter('p1', 480, facing);
+    const sx = new Stickman(fx, palette);
+    const c = makeCtx();
+    for (let i = 0; i < 6; i++) {
+      fx.applyInput(input({}));
+      fx.x += 10; // trajectoire monde identique dans les deux cas
+      fx.update(DT); sx.update(DT);
+    }
+    c.calls.length = 0;
+    sx.render(c);
+    return c.calls.filter((x) => x.name === 'arc').map((x) => x.args[0]);
+  };
+  const rightXs = traj(1);
+  const leftXs = traj(-1);
+  check('miroir : même trajectoire monde → mêmes x écran de fantômes',
+    rightXs.length === leftXs.length && rightXs.length >= 2
+      && rightXs.every((x, i) => near(x, leftXs[i], 1e-6)),
+    `right=${JSON.stringify(rightXs)} left=${JSON.stringify(leftXs)}`);
+
+  // Retour au repos : les fantômes disparaissent (pas de résidu figé).
+  const restCtx = makeCtx();
+  for (let i = 0; i < 30; i++) { f.applyInput(input({})); f.update(DT); s.update(DT); }
+  s.render(restCtx);
+  check('retour idle : fantômes purgés (2 strokes)', strokes(restCtx) === 2, `strokes=${strokes(restCtx)}`);
+}
+
 rmSync(out, { recursive: true, force: true });
 
 console.log(failures === 0 ? '\nSTICKMAN UNIT: PASS' : `\nSTICKMAN UNIT: FAIL (${failures})`);

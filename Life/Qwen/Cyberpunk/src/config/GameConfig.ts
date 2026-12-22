@@ -224,6 +224,10 @@ export const ANIMATION = {
   trailSpeedPx: 2.5,
   /** Nombre de copies fantômes du squelette pendant dash/finisher (V2.2). */
   ghostCount: 3,
+  /** Vitesse horizontale (px écran / frame) au-delà de laquelle le combattant
+   *  laisse des fantômes (dash/rush ou mouvement rapide marqué). En dessous,
+   *  aucun fantôme n'est enregistré ni dessiné (pas de double contour). */
+  ghostSpeedPx: 6,
   /** Alpha de la copie fantôme la plus proche du combattant (V2.2). */
   ghostAlphaNear: 0.45,
   /** Alpha de la copie fantôme la plus éloignée (V2.2). */

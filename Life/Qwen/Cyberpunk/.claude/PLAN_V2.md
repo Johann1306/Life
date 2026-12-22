@@ -109,6 +109,14 @@ Frame data cible (à 60 fps, frames) :
 - Anti-rush : l'IA recule si acculée, utilise le spécial à distance, le rush quand jauge pleine.
 - Insane : parry, juggle, combo complet régulier.
 
+## V2.bis — Défense (règle utilisateur, figée)
+
+- La défense se fait **uniquement en reculant** (pas de touche de garde dédiée).
+- **Défense haute** : reculer. Joueur 1 (à gauche) : touche `Q`. Joueur 2 (à droite) : touche équivalente symétrique (touche de recul côté opposé).
+- **Défense basse** : reculer + se baisser. Joueur 1 : `Q` + `S`.
+- **Aucune autre touche associée à la défense** (pas de touche de block séparée, ni de garde sur place).
+- À implémenter : InputMap (retirer toute touche block dédiée), Fighter (état guard dérivé de « recul » + « recul+crouch »), IA, panneau d'aide touches.
+
 ## V2.8 — Game feel global
 
 - Caméra : zoom dynamique selon distance (comme référence Claude), shake directionnel, hitstop global.

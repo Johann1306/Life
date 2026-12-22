@@ -43,3 +43,7 @@ Sinon :
 
 Ne jamais modifier le code du jeu. Ne jamais lancer d'autre agent. Termine le cycle de
 vérification avant de répondre.
+## Pièges connus (à vérifier dans les captures)
+- Le menu titre nécessite `Enter` pour lancer le combat : sans ça, toutes les captures montrent le menu.
+- Corps dédoublé / membres fantômes : suspecter `drawGhosts`/`Trail` (Stickman.ts) ou un double draw dans FightScene.
+- Les stickmen doivent être lisibles : tête reliée au cou, bras/jambes attachés aux extrémités, pas de segments flottants.

@@ -244,10 +244,20 @@ export class Stickman {
   private readonly trail: Trail;
   /** Style de trait des traînées (alloué une fois). */
   private readonly trailStyle: { color: string; lineWidth: number; scale: number; origin: Vec2 };
-  /** Historique de poses fantômes, du plus récent au plus ancien (V2.2). */
+  /** Historique de poses fantômes, du plus ancien au plus récent (V2.2). */
   private readonly ghosts: Pose[];
-  /** Poses fantômes déjà alimentées (ordre d'affichage : ancien → récent). */
+  /** Nombre de poses fantômes réellement enregistrées (window = `ghosts.length - ghostCount` entrées, du plus récent au plus ancien). */
   private ghostCount = 0;
+  /** Abscisse monde enregistrée avec chaque pose fantôme (décalage du mouvement). */
+  private readonly ghostXs: number[];
+  /** `ghostXs` exprimé dans l'espace du ctx courant (miroir si facing -1),
+   *  pré-alloué : sans quoi le `scale(-1,1)` du miroir refléterait les
+   *  fantômes vers l'arrière du corps (x écran = 2·origin.x - x monde). */
+  private readonly ghostDrawXs: number[];
+  /** `true` tant que le mouvement courant est assez rapide pour des fantômes. */
+  private ghostsActive = false;
+  /** Abscisse monde du frame précédent (vitesse horizontale des fantômes). */
+  private prevX: number;
   /** `true` pendant qu'un clip de move (playMove) tourne. */
   private movePlaying = false;
   /** État logique vu au dernier `update` (détection de changement). */
@@ -275,6 +285,9 @@ export class Stickman {
     this.animator = new Animator();
     this.trail = new Trail();
     this.ghosts = Array.from({ length: ANIMATION.ghostCount }, () => idlePose());
+    this.ghostXs = Array.from({ length: ANIMATION.ghostCount }, () => fighter.x);
+    this.ghostDrawXs = new Array<number>(ANIMATION.ghostCount).fill(0);
+    this.prevX = fighter.x;
     this.prevState = fighter.state;
     this.style = {
       core: palette.core,
@@ -316,7 +329,15 @@ export class Stickman {
 
     // V2.2 : traînées (membres rapides) + historique fantôme (dash/finisher).
     this.trail.push(this.animator.currentPose());
-    this.recordGhost();
+    // Fantômes uniquement pendant un mouvement rapide marqué (rush/dash ou
+    // vitesse horizontale >= ANIMATION.ghostSpeedPx) : en idle/marche/attaque
+    // ils seraient quasi superposés au corps et formeraient un double contour.
+    const dx = this.fighter.x - this.prevX;
+    this.prevX = this.fighter.x;
+    const fast = this.fighter.state === 'RUSH' || Math.abs(dx) >= ANIMATION.ghostSpeedPx;
+    if (fast && !this.ghostsActive) this.ghostCount = 0; // purge l'ancien dash
+    this.ghostsActive = fast;
+    if (fast) this.recordGhost();
     if (this.movePlaying && this.animator.finished) {
       this.movePlaying = false;
       this.playState(this.fighter.state, this.fighter.blocking && FREE_STATES.has(this.fighter.state));
@@ -326,15 +347,37 @@ export class Stickman {
   /**
    * Décale l'historique des fantômes d'une frame et y place la pose courante
    * (clone, buffer pré-alloué). Aucune allocation.
+   *
+   * Invariant : les `ghostCount` dernières entrées de `ghosts`/`ghostXs` sont
+   * Invariant : les `ghostCount` PREMIÈRES entrées de `ghosts`/`ghostXs` sont
+   * les seules enregistrées, du plus ancien (index 0) au plus récent (dernière
+   * entrée enregistrée). Le suffixe [ghostCount, len) reste au contenu initial
+   * (idle @ spawn) et n'est JAMAIS lu : le décaler vers la droite le propageait
+   * jusqu'aux slots enregistrés (bonhomme idle figé au spawn).
    */
   private recordGhost(): void {
-    const last = this.ghosts[this.ghosts.length - 1];
-    if (last === undefined) return;
-    for (let i = this.ghosts.length - 1; i > 0; i--) {
-      copyPose(this.ghosts[i - 1] as Pose, this.ghosts[i] as Pose);
+    const len = this.ghosts.length;
+    const current = this.animator.currentPose();
+    if (this.ghostCount < len) {
+      // Slot libre : on remplit de l'index 0 vers la fin (ancien → récent).
+      const i = this.ghostCount;
+      const dst = this.ghosts[i];
+      if (dst !== undefined) copyPose(current, dst);
+      this.ghostXs[i] = this.fighter.x;
+      this.ghostCount++;
+      return;
     }
-    copyPose(this.animator.currentPose(), last);
-    this.ghostCount = Math.min(this.ghostCount + 1, this.ghosts.length);
+    // Buffer plein : décale d'un cran vers la gauche (perd l'entrée la plus
+    // ancienne), puis écrit la pose courante en fin de buffer (la plus récente).
+    const last = this.ghosts[len - 1];
+    for (let i = 0; i < len - 1; i++) {
+      const src = this.ghosts[i + 1];
+      const dst = this.ghosts[i];
+      if (src !== undefined && dst !== undefined) copyPose(src, dst);
+      this.ghostXs[i] = this.ghostXs[i + 1] ?? this.fighter.x;
+    }
+    if (last !== undefined) copyPose(current, last);
+    this.ghostXs[len - 1] = this.fighter.x;
   }
 
   /**
@@ -369,7 +412,16 @@ export class Stickman {
     drawSkeleton(ctx, this.animator.currentPose(), this.style);
     // V2.2 : fantômes (dash/finisher) puis traînées lumineuses, en additif.
     // Dessinés APRÈS le squelette pour ne pas décaler l'ordre des tracés.
-    if (this.ghostCount > 1) drawGhosts(ctx, this.ghosts, this.style);
+    if (this.ghostsActive && this.ghostCount > 1) {
+      // Compense le miroir du ctx : un fantôme enregistré au monde `x` doit
+      // atterrir à l'écran en `x`, pas reflété de l'autre côté du corps.
+      const mirror = this.fighter.facing === -1;
+      for (let i = 0; i < this.ghostDrawXs.length; i++) {
+        const x = this.ghostXs[i] ?? origin.x;
+        this.ghostDrawXs[i] = mirror ? 2 * origin.x - x : x;
+      }
+      drawGhosts(ctx, this.ghosts, this.style, this.ghostDrawXs, this.ghostCount);
+    }
     this.trail.render(ctx, this.trailStyle);
     ctx.restore();
   }
