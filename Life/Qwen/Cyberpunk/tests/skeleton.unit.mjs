@@ -31,7 +31,8 @@ try {
   execFileSync(process.execPath, [
     tscBin,
     '--strict', '--target', 'ES2022', '--module', 'CommonJS',
-    '--moduleResolution', 'Node10', '--outDir', out, join(src, 'animation', 'Skeleton.ts'),
+    '--moduleResolution', 'Node10', '--outDir', out,
+    join(src, 'animation', 'Skeleton.ts'), join(src, 'animation', 'Pose.ts'),
   ], { stdio: 'pipe' });
   console.log('  OK   tsc --strict compile Skeleton.ts');
 } catch (e) {
@@ -43,7 +44,10 @@ writeFileSync(join(out, 'package.json'), '{"type":"commonjs"}');
 const { defaultSkeleton, drawSkeleton } = await import(
   pathToFileURL(join(out, 'animation', 'Skeleton.js')).href
 );
-const { SKELETON } = await import(pathToFileURL(join(out, 'config', 'GameConfig.js')).href);
+const { SKELETON, RENDER } = await import(pathToFileURL(join(out, 'config', 'GameConfig.js')).href);
+const { clonePose, setSquash, getSquash, NEUTRAL_SQUASH } = await import(
+  pathToFileURL(join(out, 'animation', 'Pose.js')).href
+);
 
 const JOINT_IDS = ['head', 'neck', 'spine', 'hip', 'shoulderL', 'shoulderR', 'elbowL',
   'elbowR', 'handL', 'handR', 'hipL', 'hipR', 'kneeL', 'kneeR', 'footL', 'footR'];
@@ -75,15 +79,35 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps;
     ['head', 'neck', 'spine', 'hip'].every((id) => near(s[id].x, 0)));
 }
 
-// --- 4. Proportions ---------------------------------------------------------
+// --- 4. Proportions (px écran, ±1 px) ---------------------------------------
 {
+  const S = RENDER.stickmanScale;
+  const px = (v) => v * S;
   const s = defaultSkeleton();
-  const feetY = Math.max(s.footL.y, s.footR.y);
-  const headTop = s.head.y - SKELETON.headRadius;
-  check('hauteur totale ≈ 1.8', near(feetY - headTop, SKELETON.totalHeight, 0.02),
-    `=${feetY - headTop}`);
-  check('largeur d\'épaules ≈ 0.5', near(s.shoulderR.x - s.shoulderL.x, SKELETON.shoulderWidth, 1e-9));
-  check('largeur de bassin ≈ 0.28', near(s.hipR.x - s.hipL.x, SKELETON.hipWidth, 1e-9));
+  const len = (a, b) => Math.hypot(px(s[a].x - s[b].x), px(s[a].y - s[b].y));
+  const feetY = Math.max(px(s.footL.y), px(s.footR.y));
+  const headTop = px(s.head.y) - px(SKELETON.headRadius);
+  check('tête : diamètre 14 px', near(px(SKELETON.headRadius) * 2, 14, 1), `=${px(SKELETON.headRadius) * 2}`);
+  check('torse (neck → hip) = 52 px', near(len('neck', 'hip'), 52, 1), `=${len('neck', 'hip')}`);
+  check('cou (head → neck) court (8 px)', near(len('head', 'neck'), 8, 1), `=${len('head', 'neck')}`);
+  check('bras : épaule → coude = 26 px', near(len('shoulderR', 'elbowR'), 26, 1) && near(len('shoulderL', 'elbowL'), 26, 1),
+    `R=${len('shoulderR', 'elbowR')} L=${len('shoulderL', 'elbowL')}`);
+  check('bras : coude → main = 26 px', near(len('elbowR', 'handR'), 26, 1) && near(len('elbowL', 'handL'), 26, 1),
+    `R=${len('elbowR', 'handR')} L=${len('elbowL', 'handL')}`);
+  check('jambes : hanche → genou = 34 px', near(len('hipR', 'kneeR'), 34, 1) && near(len('hipL', 'kneeL'), 34, 1),
+    `R=${len('hipR', 'kneeR')} L=${len('hipL', 'kneeL')}`);
+  check('jambes : genou → pied = 34 px', near(len('kneeR', 'footR'), 34, 1) && near(len('kneeL', 'footL'), 34, 1),
+    `R=${len('kneeR', 'footR')} L=${len('kneeL', 'footL')}`);
+  check('épaules larges : largeur 26 px', near(px(s.shoulderR.x - s.shoulderL.x), 26, 1),
+    `=${px(s.shoulderR.x - s.shoulderL.x)}`);
+  check('bassin large : largeur 18 px', near(px(s.hipR.x - s.hipL.x), 18, 1), `=${px(s.hipR.x - s.hipL.x)}`);
+  check('hauteur totale = pieds → sommet de la tête', near(feetY - headTop, px(SKELETON.totalHeight), 1),
+    `=${feetY - headTop} attendu=${px(SKELETON.totalHeight)}`);
+  check('pieds sous le hip (footDropPx)', near(feetY, SKELETON.footDropPx, 1), `=${feetY}`);
+  check('longueurs déclarées dans SKELETON cohérentes',
+    near(px(SKELETON.torsoLength), 52, 1) && near(px(SKELETON.upperArmLength), 26, 1)
+      && near(px(SKELETON.foreArmLength), 26, 1) && near(px(SKELETON.thighLength), 34, 1)
+      && near(px(SKELETON.shinLength), 34, 1) && near(px(SKELETON.neckLength), 8, 1));
 }
 
 // --- 5. Copie fraîche à chaque appel ------------------------------------------
@@ -117,6 +141,8 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps;
     set shadowBlur(v) { calls.push({ name: 'shadowBlur', args: [v] }); },
     set lineCap(v) { calls.push({ name: 'lineCap', args: [v] }); },
     set lineJoin(v) { calls.push({ name: 'lineJoin', args: [v] }); },
+    translate(tx, ty) { calls.push({ name: 'translate', args: [tx, ty] }); },
+    scale(sx, sy) { calls.push({ name: 'scale', args: [sx, sy] }); },
   };
   const style = {
     core: '#ff2040', glow: '#ff00ff', lineWidth: 4, scale: SCALE,
@@ -132,8 +158,8 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps;
       && arcs[0].args[2] === SKELETON.headRadius * SCALE, JSON.stringify(arcs[0]?.args));
   check('stroke appelé deux fois (glow + core)', calls.filter((c) => c.name === 'stroke').length === 2);
   // Le chemin est tracé une seule fois puis stroked deux fois : 14 moveTo/lineTo.
-  check('14 os : moveTo/lineTo tracés une fois',
-    calls.filter((c) => c.name === 'moveTo').length === 14 && calls.filter((c) => c.name === 'lineTo').length === 14,
+  check('15 os (tête→cou inclus) : moveTo/lineTo tracés une fois',
+    calls.filter((c) => c.name === 'moveTo').length === 15 && calls.filter((c) => c.name === 'lineTo').length === 15,
     `moveTo=${calls.filter((c) => c.name === 'moveTo').length} lineTo=${calls.filter((c) => c.name === 'lineTo').length}`);
   check('save/restore équilibrés',
     calls.filter((c) => c.name === 'save').length === 1 && calls.filter((c) => c.name === 'restore').length === 1);
@@ -170,6 +196,59 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) <= eps;
   drawSkeleton(ctx, defaultSkeleton(), { ...style, glowBlur: undefined });
   check('glowBlur par défaut = RENDER.glowBlur',
     calls.some((c) => c.name === 'shadowBlur' && c.args[0] === 24));
+}
+
+// --- 7. Squash/stretch global ---------------------------------------------------
+{
+  const SCALE = 120;
+  const ORIGIN = { x: 200, y: 500 };
+  const style = { core: '#fff', glow: '#f0f', lineWidth: 4, scale: SCALE, origin: ORIGIN };
+  const calls = [];
+  const rec = (name) => (...args) => calls.push({ name, args });
+  const ctx = {
+    save: rec('save'), restore: rec('restore'), beginPath: rec('beginPath'),
+    moveTo: rec('moveTo'), lineTo: rec('lineTo'), arc: rec('arc'), stroke: rec('stroke'),
+    translate: rec('translate'), scale: rec('scale'),
+    set globalCompositeOperation(v) { calls.push({ name: 'gco', args: [v] }); },
+    get globalCompositeOperation() { return undefined; },
+    set strokeStyle(v) { calls.push({ name: 'strokeStyle', args: [v] }); },
+    set lineWidth(v) { calls.push({ name: 'lineWidth', args: [v] }); },
+    set shadowColor(v) { calls.push({ name: 'shadowColor', args: [v] }); },
+    set shadowBlur(v) { calls.push({ name: 'shadowBlur', args: [v] }); },
+    set lineCap(v) { calls.push({ name: 'lineCap', args: [v] }); },
+    set lineJoin(v) { calls.push({ name: 'lineJoin', args: [v] }); },
+  };
+
+  // Pose neutre : aucune transformation de squash.
+  calls.length = 0;
+  drawSkeleton(ctx, defaultSkeleton(), style);
+  check('squash neutre : pas de translate/scale', calls.filter((c) => c.name === 'scale').length === 0);
+  check('getSquash(pose neutre) = {1, 1}', getSquash(defaultSkeleton()).x === 1 && getSquash(defaultSkeleton()).y === 1);
+
+  // setSquash écrit puis clonePose copie.
+  const p = defaultSkeleton();
+  setSquash(p, 1.3, 0.7);
+  check('setSquash : pose.squash = {1.3, 0.7}', p.squash.x === 1.3 && p.squash.y === 0.7);
+  const c = clonePose(p);
+  check('clonePose copie le squash (nouvel objet)', c.squash !== p.squash && c.squash.x === 1.3 && c.squash.y === 0.7);
+  c.squash.x = 2;
+  check('muter le clone ne touche pas la source', p.squash.x === 1.3);
+  const q = clonePose(defaultSkeleton());
+  check('clonePose : pas de clé squash si absent', !('squash' in q) && getSquash(q) === NEUTRAL_SQUASH);
+
+  // Rendu : transformation autour du hip (origine).
+  calls.length = 0;
+  drawSkeleton(ctx, p, style);
+  const tr = calls.filter((c) => c.name === 'translate');
+  const sc = calls.filter((c) => c.name === 'scale');
+  check('squash : translate/scale/translate autour de l\'origine',
+    tr.length === 2 && sc.length === 1
+      && tr[0].args[0] === ORIGIN.x && tr[0].args[1] === ORIGIN.y
+      && sc[0].args[0] === 1.3 && sc[0].args[1] === 0.7
+      && tr[1].args[0] === -ORIGIN.x && tr[1].args[1] === -ORIGIN.y,
+    JSON.stringify({ tr: tr.map((c) => c.args), sc: sc.map((c) => c.args) }));
+  check('squash : le tracé reste en coordonnées logiques (moveTo inchangés)',
+    calls.filter((c) => c.name === 'moveTo').length === 15);
 }
 
 rmSync(out, { recursive: true, force: true });

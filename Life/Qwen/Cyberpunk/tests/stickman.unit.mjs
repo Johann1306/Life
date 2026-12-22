@@ -100,10 +100,10 @@ const STATES = ['IDLE', 'WALK', 'CROUCH', 'JUMP', 'ATTACK', 'HITSTUN', 'BLOCKSTU
   check('save/restore équilibrés (drawSkeleton)',
     ctx.calls.filter((c) => c.name === 'save').length === 2
       && ctx.calls.filter((c) => c.name === 'restore').length === 2);
-  // Convention Stickman : hip à `fighter.y - 0.5*scale`, donc les pieds de la
-  // pose idle (y = +0.5) tombent exactement sur fighter.y.
+  // Convention Stickman : hip à `fighter.y - SKELETON.footDropPx`, donc les pieds de la
+  // pose idle (y = footDropPx) tombent exactement sur fighter.y.
   const footY = PHYSICS.groundY;
-  check('pieds ancrés sur fighter.y (hip à -0.5 unité)',
+  check('pieds ancrés sur fighter.y (hip à -footDropPx)',
     feetY.includes(footY), `groundY=${PHYSICS.groundY} attendu=${footY}`);
   check('couleurs palette (glow puis core)',
     ctx.calls.filter((c) => c.name === 'strokeStyle').map((c) => c.args[0]).join() === '#ff00ff,#ff2040');
@@ -163,11 +163,11 @@ const STATES = ['IDLE', 'WALK', 'CROUCH', 'JUMP', 'ATTACK', 'HITSTUN', 'BLOCKSTU
   check('CROUCH : pose différente de l\'idle', sig(crouchCtx) !== idleSig);
   check('CROUCH : tête plus basse qu\'en idle', headY(crouchCtx) > headY(idleCtx),
     `idle=${headY(idleCtx)} crouch=${headY(crouchCtx)}`);
-  // Os 10 (footL→kneeL) et 11 (footR→kneeR) : le début du tracé est le pied.
+  // Os 11 (footL→kneeL) et 12 (footR→kneeR) : le début du tracé est le pied.
   const cPts = drawnPts(crouchCtx);
   check('CROUCH : pieds ancrés sur fighter.y',
-    cPts[20][1] === PHYSICS.groundY && cPts[22][1] === PHYSICS.groundY,
-    `footL=${cPts[20][1]} footR=${cPts[22][1]} groundY=${PHYSICS.groundY}`);
+    cPts[22][1] === PHYSICS.groundY && cPts[24][1] === PHYSICS.groundY,
+    `footL=${cPts[22][1]} footR=${cPts[24][1]} groundY=${PHYSICS.groundY}`);
 
   // JUMP : les pieds quittent le sol.
   f.applyInput(input({}));
@@ -218,22 +218,22 @@ const STATES = ['IDLE', 'WALK', 'CROUCH', 'JUMP', 'ATTACK', 'HITSTUN', 'BLOCKSTU
   s.render(guardCtx);
   const headArc = guardCtx.calls.find((c) => c.name === 'arc');
   const gPts = drawnPts(guardCtx);
-  // Os 6 (handL→elbowL) et 7 (handR→elbowR) : mains devant la tête (avant = +x
+  // Os 7 (handL→elbowL) et 8 (handR→elbowR) : mains devant la tête (avant = +x
   // quand facing 1) et à hauteur du visage.
   check('garde : mains devant la tête (x > tête, y à hauteur du visage)',
-    gPts[12][0] > headArc.args[0] && gPts[14][0] > headArc.args[0]
-      && Math.abs(gPts[12][1] - headArc.args[1]) < 0.4 * RENDER.stickmanScale
+    gPts[14][0] > headArc.args[0] && gPts[16][0] > headArc.args[0]
+      && Math.abs(gPts[14][1] - headArc.args[1]) < 0.4 * RENDER.stickmanScale
       && Math.abs(gPts[14][1] - headArc.args[1]) < 0.4 * RENDER.stickmanScale,
-    JSON.stringify({ tete: headArc.args, handL: gPts[12], handR: gPts[14] }));
+    JSON.stringify({ tete: headArc.args, handL: gPts[14], handR: gPts[16] }));
   // Clip de garde non bouclant : les mains ne bougent plus après 30 frames.
   for (let i = 0; i < 30; i++) { f.update(DT); s.update(DT); }
   const g2Ctx = makeCtx();
   s.render(g2Ctx);
   const g2 = drawnPts(g2Ctx);
   check('garde : clip non bouclant (mains figées)',
-    near(g2[12][0], gPts[12][0], 1e-2) && near(g2[12][1], gPts[12][1], 1e-2)
-      && near(g2[14][0], gPts[14][0], 1e-2) && near(g2[14][1], gPts[14][1], 1e-2),
-    JSON.stringify({ avant: gPts[12], apres: g2[12] }));
+    near(g2[14][0], gPts[14][0], 1e-2) && near(g2[14][1], gPts[14][1], 1e-2)
+      && near(g2[16][0], gPts[16][0], 1e-2) && near(g2[16][1], gPts[16][1], 1e-2),
+    JSON.stringify({ avant: gPts[14], apres: g2[14] }));
   f.applyInput(input({}));
   f.update(DT); s.update(DT);
   check('garde relâchée → blocking false', !f.blocking);
@@ -243,9 +243,9 @@ const STATES = ['IDLE', 'WALK', 'CROUCH', 'JUMP', 'ATTACK', 'HITSTUN', 'BLOCKSTU
   const relPts = drawnPts(relCtx);
   // Retour au clip d'état : mainL pend au côté du corps (x < tête, y bas).
   check('garde relâchée : mains retombent en idle',
-    relPts[12][0] < headArc.args[0]
-      && relPts[12][1] - headArc.args[1] > 0.4 * RENDER.stickmanScale,
-    JSON.stringify({ tete: headArc.args, handL: relPts[12] }));
+    relPts[14][0] < headArc.args[0]
+      && relPts[14][1] - headArc.args[1] > 0.4 * RENDER.stickmanScale,
+    JSON.stringify({ tete: headArc.args, handL: relPts[14] }));
 
   // KO.
   f.takeHit(FIGHTER.maxHealth, { x: 0, y: 0 }, 12);
@@ -282,9 +282,9 @@ const STATES = ['IDLE', 'WALK', 'CROUCH', 'JUMP', 'ATTACK', 'HITSTUN', 'BLOCKSTU
         const pts = drawnPts(ctx);
         const head = ctx.calls.find((c) => c.name === 'arc');
         check('BLOCKSTUN (garde) : mains devant la tête',
-          pts[12][0] > head.args[0] && pts[14][0] > head.args[0]
-            && Math.abs(pts[12][1] - head.args[1]) < 0.4 * RENDER.stickmanScale,
-          JSON.stringify({ tete: head.args, handL: pts[12] }));
+          pts[14][0] > head.args[0] && pts[16][0] > head.args[0]
+            && Math.abs(pts[14][1] - head.args[1]) < 0.4 * RENDER.stickmanScale,
+          JSON.stringify({ tete: head.args, handL: pts[14] }));
       }
     } catch (e) {
       threw = e;

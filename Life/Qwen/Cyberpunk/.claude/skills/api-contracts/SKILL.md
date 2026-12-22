@@ -86,29 +86,41 @@ code de la Phase 1 ; ne les changer ici qu'après avoir changé le code.
   transition normale (exit puis enter).
 
 ## src/animation/Skeleton.ts
-- `type Skeleton = Record<JointId, Vec2>` — pose du squelette, relatif au hip (0,0), y-down
+- `type Squash = { x: number; y: number }` — facteur d'échelle global (1 = neutre) ; `x` élargit,
+  `y` étire ; appliqué autour de l'origine (`style.origin`, ici le hip) au rendu.
+- `type Skeleton = Record<JointId, Vec2> & { squash?: Squash }` — pose du squelette, relatif au hip (0,0), y-down
   (tête vers y négatif, pieds vers y positif). 1 unité ≈ 1 unité logique ; `scale` (px/unité)
-  est porté par le style, jamais par les joints.
+  est porté par le style, jamais par les joints. `squash` est **optionnel et absent par défaut**
+  (pas de clé = neutre) : ne jamais l'écrire à `undefined` (`exactOptionalPropertyTypes`), utiliser `setSquash`.
 - `interface/type SkeletonStyle` : `{ core, glow, lineWidth, scale, origin: Vec2, glowBlur? }` —
   style de rendu (couleurs néon, épaisseur, échelle px/unité, origine écran).
 - `defaultSkeleton(): Skeleton` — copie fraîche de `SKELETON.defaultPose` (ne jamais exposer
   l'objet config directement, sinon mutation partagée).
 - `drawSkeleton(ctx, joints, style): void` — os en lignes + tête en cercle, glow 2 passes
-  (`lighter` halo puis `source-over` core), `save/restore` garanti. `JointId` est défini dans
-  GameConfig (16 ids : head, neck, spine, hip, shoulderL/R, elbowL/R, handL/R, hipL/R,
-  kneeL/R, footL/R) ; `SKELETON.jointIds` est la liste canonique.
+  (`lighter` halo puis `source-over` core), `save/restore` garanti. Si `joints.squash` vaut autre chose
+  que `{1,1}`, un `translate/scale/translate` autour de `style.origin` est appliqué avant le tracé.
+  `JointId` est défini dans GameConfig (16 ids : head, neck, spine, hip, shoulderL/R, elbowL/R,
+  handL/R, hipL/R, kneeL/R, footL/R) ; `SKELETON.jointIds` est la liste canonique.
+  `SKELETON.bones` compte 15 os (le premier est `['head','neck']` depuis V2.1) : ne pas compter sur
+  les indices dans les tests, chercher par nom de joint.
 
 ## src/animation/Pose.ts
-- `type Pose` = alias de `Skeleton` (`Record<JointId, Vec2>`, repère hip (0,0), y négatif vers le haut).
+- `type Pose` = alias de `Skeleton` (repère hip (0,0), y négatif vers le haut, `squash` optionnel).
+- `const NEUTRAL_SQUASH: Squash` — `{x:1, y:1}` gelé (lecture seule, jamais muté).
+- `getSquash(pose: Pose): Squash` — `{1,1}` si la clé est absente ; **nouvel objet à chaque appel**
+  (à comparer par valeur, pas par identité).
+- `setSquash(pose: Pose, sx: number, sy: number): Pose` — écrit en place sur `pose` (crée la clé au
+  premier appel), retourne `pose` ; `(1,1)` = neutre.
 - `idlePose(): Pose` — copie fraîche de la pose idle par défaut.
 - `armRaisedPose(): Pose` — idle avec bras levés (coudes/hands).
-- `clonePose(pose: Pose): Pose` — copie profonde fraîche (jamais d'objet partagé).
+- `clonePose(pose: Pose): Pose` — copie profonde fraîche (jamais d'objet partagé), `squash` inclus
+  (nouvel objet, mutation isolée de l'original).
 
 ## src/animation/Clip.ts
 - `type Easing = (t: number) => number` — les easings concrets vivent dans `src/core/Math.ts` (easeInQuad, easeOutQuad, easeInOutQuad, easeInCubic, easeOutCubic, easeInOutCubic, easeOutBack, easeOutExpo).
 - `type Keyframe = { time: number; pose: Pose; easing: Easing }` — `time` normalisé 0..1, keyframes triées par time croissant, première à 0, dernière à 1.
 - `type Clip = { keyframes: readonly Keyframe[] }`.
-- `sampleClip(clip, t, out?): Pose` — clamp t dans [0,1], easing du keyframe **gauche** appliqué au segment, lerp par joint ; `out` fourni → écrit en place (identité conservée) ; clip vide → throw ; ne mute jamais les poses des keyframes.
+- `sampleClip(clip, t, out?): Pose` — clamp t dans [0,1], easing du keyframe **gauche** appliqué au segment, lerp par joint ; `squash` interpolé si les deux keyframes du segment en portent un, sinon la clé est supprimée ; `out` fourni → écrit en place (identité conservée) ; clip vide → throw ; ne mute jamais les poses des keyframes.
 - Le clip est en 0..1 : la conversion secondes → t (`elapsed / duration`) revient à l'appelant (Animator, T-009).
 
 ## src/animation/Animator.ts
@@ -116,7 +128,7 @@ code de la Phase 1 ; ne les changer ici qu'après avoir changé le code.
 - `play(clip: Clip, durationSec: number, loop: boolean, speed: number): void` — démarre un blend de `ANIMATION.defaultBlendFrames` frames depuis la pose affichée (clone unique au moment de l'appel). Throw (Error, message français) si `speed <= 0` ou `durationSec <= 0`.
 - `playBlend(clip, durationSec, loop, speed, frames: number): void` — N frames explicites (ex. `ANIMATION.transitionToAttack` = 3, `transitionToIdle` = 8) ; `frames <= 0` → pose instantanée.
 - `update(dt: number): void` — avance de `dt * TIMING.fixedStepHz` frames ; `t = frames * speed / (durationSec * 60)` ; loop → wrap, sinon clamp à 1 + `finished` ; respiration procédurale sin (head/neck/shoulderL/shoulderR) ; aucune allocation par frame.
-- `currentPose(): Pose` — buffer interne **stable** (même identité entre updates) ; ne jamais le stocker long terme sans `clonePose`.
+- `currentPose(): Pose` — buffer interne **stable** (même identité entre updates) ; ne jamais le stocker long terme sans `clonePose`. Le `squash` est mélangé avec les joints (lerp pondéré par le même w) ; clé absente si le clip est neutre.
 - Getters `isPlaying`, `finished` — pour la future FSM (T-010).
 - Tunables dans `GameConfig.ANIMATION` : `transitionToAttack: 3`, `transitionToIdle: 8`, `defaultBlendFrames: 3`, `breathAmplitude: 0.02`, `breathPeriodHz: 0.4`.
 
@@ -159,8 +171,11 @@ code de la Phase 1 ; ne les changer ici qu'après avoir changé le code.
 - Contrat « zéro allocation par frame » : table `Record<FighterState, Clip>` gelée au chargement du module ;
   `Animator` + `SkeletonStyle` + origine alloués au constructeur ; `Animator.play` uniquement sur changement
   d'état logique ou de `blocking` ; `render` ne crée aucun objet (miroir via `translate(2x,0)+scale(-1,1)`).
-- Repère : hip à `fighter.y - 0.5 * RENDER.stickmanScale` ; pieds de la pose idle (y = +0.5) sur `fighter.y`.
-  `facing === -1` → miroir horizontal autour de `fighter.x`.
+- Repère (V2.1) : hip à `fighter.y - SKELETON.footDropPx` (68 px) ; les pieds des poses sont ancrés à
+  `SKELETON.footDropPx` et reposent donc sur `fighter.y`. `facing === -1` → miroir horizontal autour de `fighter.x`.
+- Proportions (V2.1) : toutes les poses de `Stickman` sont exprimées en **px** via le helper privé `at(x, y)`
+  (`px → unité logique` avec `SKELETON.px = 1 / RENDER.stickmanScale`) ; ne jamais recopier de px bruts
+  dans les joints. Cible : tête Ø14, cou 8, torse 52, bras 2×26, jambes 2×34, épaules 26, bassin 18.
 - Garde : le Fighter n'atteint jamais BLOCKSTUN ; la pose de garde est déclenchée par `fighter.blocking`.
   Le clip BLOCKSTUN existe dans la table mais n'est joué que si l'état FSM vaut réellement BLOCKSTUN.
 - `RENDER.stickmanScale` (px écran par unité logique) : échelle du stickman, distincte de `FIGHTER.scale`.
@@ -170,7 +185,12 @@ code de la Phase 1 ; ne les changer ici qu'après avoir changé le code.
 Sections `as const` (lecture seule) : `RESOLUTION`, `TIMING` (dont `fixedDt`), `PHYSICS`,
 `FIGHTER`, `DEFAULT_MOVE_TIMING` / `HEAVY_MOVE_TIMING` / `LIGHT_MOVE_TIMING`, `DAMAGE`,
 `KNOCKBACK`, `STATE_TIMING`, `HITBOX`, `PARTICLES`, `ROUND`, `AUDIO`, `RENDER`, `UI`,
-`SKELETON` (jointIds, headRadius, shoulderWidth, hipWidth, totalHeight, defaultPose),
+`SKELETON` (jointIds, px, headRadius, neckLength, torsoLength, upperArmLength, foreArmLength,
+thighLength, shinLength, shoulderWidth, hipWidth, footDropPx, totalHeight, defaultPose).
+  Depuis V2.1, `SKELETON` expose aussi les longueurs en **px** (`headRadius` = rayon 7 → Ø14,
+  `neckLength` 8, `torsoLength` 52, `upperArmLength`/`foreArmLength` 26, `thighLength`/`shinLength` 34,
+  `shoulderWidth` 26, `hipWidth` 18, `footDropPx` 68, `totalHeight` en unités logiques = 135 px / scale) ;
+  `px` = 1 / `RENDER.stickmanScale` convertit px → unités logiques.
 `ANIMATION` (transitionToAttack, transitionToIdle, defaultBlendFrames, breathAmplitude, breathPeriodHz).
 Ajouter une constante = l'ajouter à la bonne section, jamais dans un autre fichier.
 

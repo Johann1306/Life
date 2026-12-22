@@ -54,6 +54,7 @@ function copyPose(src: Pose, dst: Pose): void {
     d.x = s.x;
     d.y = s.y;
   }
+  copySquash(src, dst);
 }
 
 /**
@@ -71,6 +72,45 @@ function blendPose(dst: Pose, from: Pose, to: Pose, w: number): void {
     d.x = a.x + (b.x - a.x) * w;
     d.y = a.y + (b.y - a.y) * w;
   }
+  blendSquash(dst, from, to, w);
+}
+
+/**
+ * Copie le squash/stretch de `src` vers `dst` (neutre si absent des deux).
+ * @param src Source (jamais mutée).
+ * @param dst Destination (mutée en place).
+ */
+function copySquash(src: Pose, dst: Pose): void {
+  const s = src.squash;
+  if (s === undefined) {
+    delete dst.squash;
+  } else if (dst.squash === undefined) {
+    dst.squash = { x: s.x, y: s.y };
+  } else {
+    dst.squash.x = s.x;
+    dst.squash.y = s.y;
+  }
+}
+
+/**
+ * Mélange linéairement le squash/stretch de deux poses vers `dst`.
+ * @param dst Destination (mutée en place).
+ * @param from Source « départ ».
+ * @param to Source « arrivée ».
+ * @param w Facteur (0 = `from`, 1 = `to`).
+ */
+function blendSquash(dst: Pose, from: Pose, to: Pose, w: number): void {
+  const a = from.squash;
+  const b = to.squash;
+  if (a === undefined || b === undefined) {
+    delete dst.squash;
+    return;
+  }
+  if (dst.squash === undefined) {
+    dst.squash = { x: 0, y: 0 };
+  }
+  dst.squash.x = a.x + (b.x - a.x) * w;
+  dst.squash.y = a.y + (b.y - a.y) * w;
 }
 
 /** Lecteur d'animations : voir l'exemple en tête de fichier. */

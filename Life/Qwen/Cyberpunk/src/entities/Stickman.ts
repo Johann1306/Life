@@ -24,7 +24,7 @@
  */
 import type { FighterState } from './Fighter';
 import { Fighter } from './Fighter';
-import { RENDER } from '../config/GameConfig';
+import { RENDER, SKELETON } from '../config/GameConfig';
 import type { FighterPalette } from '../config/Colors';
 import type { Vec2 } from '../core/Math';
 import type { SkeletonStyle } from '../animation/Skeleton';
@@ -47,12 +47,27 @@ function staticClip(pose: Pose): Clip {
 }
 
 /**
- * Clone d'une pose avec translation uniforme `(dx, dy)` (unités logiques).
- * @param base Pose source (jamais mutée).
+ * Convertit un point exprimé en px écran (repère hip, y vers le bas) en
+ * unités logiques, pour alimenter les poses de base.
+ * @param x Abscisse px.
+ * @param y Ordonnée px.
+ * @returns Point en unités logiques.
  */
-function translated(base: Pose, dx: number, dy: number): Pose {
+function at(x: number, y: number): Vec2 {
+  return { x: x * SKELETON.px, y: y * SKELETON.px };
+}
+
+/**
+ * Clone d'une pose avec translation uniforme `(dx, dy)` en px écran.
+ * @param base Pose source (jamais mutée).
+ * @param dxPx Translation horizontale px.
+ * @param dyPx Translation verticale px.
+ */
+function translated(base: Pose, dxPx: number, dyPx: number): Pose {
   const p = clonePose(base);
-  for (const id of Object.keys(p) as (keyof Pose)[]) {
+  const dx = dxPx * SKELETON.px;
+  const dy = dyPx * SKELETON.px;
+  for (const id of SKELETON.jointIds) {
     const j = p[id];
     j.x += dx;
     j.y += dy;
@@ -62,106 +77,112 @@ function translated(base: Pose, dx: number, dy: number): Pose {
 
 /**
  * Poses de base des états non-idle, construites une fois au chargement.
- * Convention : « avant » du combattant = +x (le miroir gère le facing).
+ * Convention : « avant » du combattant = +x (le miroir gère le facing) ;
+ * coordonnées en px écran (repère hip, y vers le bas), converties via `at`.
+ * Proportions V2.1 : torse 52, bras 2×26, jambes 2×34, pieds à +68.
  */
 const BASE_POSES = {
-  /** Accroupi : tout le haut du corps abaissé, genoux très fléchis. */
+  /** Accroupi : bassin abaissé, genoux très fléchis, pieds ancrés au sol. */
   crouch: (() => {
-    const p = translated(idlePose(), 0, 0.4);
-    p.head = { x: 0.05, y: -0.78 };
-    p.neck = { x: 0.05, y: -0.6 };
-    p.shoulderL = { x: -0.2, y: -0.55 };
-    p.shoulderR = { x: 0.3, y: -0.55 };
-    p.elbowL = { x: -0.3, y: -0.25 };
-    p.elbowR = { x: 0.35, y: -0.3 };
-    p.handL = { x: -0.2, y: -0.05 };
-    p.handR = { x: 0.35, y: -0.1 };
-    p.kneeL = { x: -0.3, y: 0.15 };
-    p.kneeR = { x: 0.35, y: 0.15 };
-    // Pieds ancrés au sol (y = 0.5 comme l'idle) : seule la partie haute est
-    // abaissée par la translation ci-dessus.
-    p.footL = { x: -0.18, y: 0.5 };
-    p.footR = { x: 0.18, y: 0.5 };
+    const p = idlePose();
+    p.head = at(6, -20);
+    p.neck = at(4, -12);
+    p.spine = at(2, 6);
+    p.shoulderL = at(-16, -10);
+    p.shoulderR = at(18, -10);
+    p.elbowL = at(-22, 12);
+    p.elbowR = at(24, 10);
+    p.handL = at(-14, 30);
+    p.handR = at(20, 28);
+    p.hipL = at(-9, 22);
+    p.hipR = at(9, 22);
+    p.kneeL = at(-30, 44);
+    p.kneeR = at(30, 44);
+    // Pieds ancrés au sol (y = footDropPx comme l'idle).
+    p.footL = at(-14, SKELETON.footDropPx);
+    p.footR = at(14, SKELETON.footDropPx);
     return p;
   })(),
   /** Attaque : bras avant tendu vers l'avant, bras arrière en garde. */
   attack: (() => {
-    const p = translated(idlePose(), -0.1, 0);
-    p.head = { x: 0.1, y: -1.15 };
-    p.shoulderR = { x: 0.3, y: -0.9 };
-    p.elbowR = { x: 0.55, y: -0.9 };
-    p.handR = { x: 0.85, y: -0.9 };
-    p.elbowL = { x: -0.25, y: -0.6 };
-    p.handL = { x: -0.05, y: -0.75 };
-    p.kneeR = { x: 0.3, y: 0.25 };
-    p.footR = { x: 0.4, y: 0.5 };
+    const p = translated(idlePose(), -9, 0);
+    p.head = at(10, -58);
+    p.neck = at(4, -52);
+    p.spine = at(0, -26);
+    p.shoulderR = at(16, -52);
+    p.elbowR = at(42, -52);
+    p.handR = at(68, -52);
+    p.elbowL = at(-20, -34);
+    p.handL = at(-6, -44);
+    p.kneeR = at(26, 34);
+    p.footR = at(36, SKELETON.footDropPx);
     return p;
   })(),
   /** Étourdissement : buste en arrière, tête rejetée, bras ballants. */
   hitstun: (() => {
-    const p = translated(idlePose(), -0.15, 0.05);
-    p.head = { x: -0.35, y: -1.05 };
-    p.neck = { x: -0.25, y: -0.85 };
-    p.spine = { x: -0.1, y: -0.45 };
-    p.shoulderL = { x: -0.45, y: -0.8 };
-    p.shoulderR = { x: 0.0, y: -0.8 };
-    p.elbowL = { x: -0.55, y: -0.45 };
-    p.elbowR = { x: 0.15, y: -0.45 };
-    p.handL = { x: -0.5, y: -0.1 };
-    p.handR = { x: 0.25, y: -0.1 };
-    p.kneeL = { x: -0.3, y: 0.25 };
-    p.footL = { x: -0.45, y: 0.5 };
-    p.footR = { x: 0.35, y: 0.5 };
+    const p = translated(idlePose(), -14, 5);
+    p.head = at(-32, -54);
+    p.neck = at(-22, -48);
+    p.spine = at(-9, -22);
+    p.shoulderL = at(-40, -46);
+    p.shoulderR = at(0, -46);
+    p.elbowL = at(-50, -20);
+    p.elbowR = at(14, -20);
+    p.handL = at(-46, 6);
+    p.handR = at(22, 6);
+    p.kneeL = at(-28, 34);
+    p.footL = at(-40, SKELETON.footDropPx);
+    p.footR = at(32, SKELETON.footDropPx);
     return p;
   })(),
   /** Garde haute : avant-bras croisés devant le visage. */
   guard: (() => {
     const p = idlePose();
-    p.elbowL = { x: -0.2, y: -0.6 };
-    p.elbowR = { x: 0.25, y: -0.6 };
-    p.handL = { x: 0.15, y: -0.95 };
-    p.handR = { x: 0.3, y: -0.9 };
-    p.kneeL = { x: -0.25, y: 0.25 };
-    p.kneeR = { x: 0.25, y: 0.25 };
+    p.elbowL = at(-18, -30);
+    p.elbowR = at(22, -30);
+    p.handL = at(14, -56);
+    p.handR = at(28, -52);
+    p.kneeL = at(-22, 34);
+    p.kneeR = at(22, 34);
     return p;
   })(),
   /** Rush : buste penché en avant, jambes tendues en arrière. */
   rush: (() => {
-    const p = translated(idlePose(), 0.15, 0);
-    p.head = { x: 0.45, y: -1.05 };
-    p.neck = { x: 0.35, y: -0.85 };
-    p.spine = { x: 0.15, y: -0.45 };
-    p.shoulderL = { x: 0.15, y: -0.8 };
-    p.shoulderR = { x: 0.5, y: -0.8 };
-    p.elbowL = { x: -0.1, y: -0.6 };
-    p.elbowR = { x: 0.7, y: -0.7 };
-    p.handL = { x: -0.3, y: -0.5 };
-    p.handR = { x: 0.95, y: -0.6 };
-    p.kneeL = { x: -0.2, y: 0.25 };
-    p.kneeR = { x: 0.05, y: 0.3 };
-    p.footL = { x: -0.5, y: 0.45 };
-    p.footR = { x: -0.25, y: 0.5 };
+    const p = translated(idlePose(), 14, 0);
+    p.head = at(40, -56);
+    p.neck = at(32, -48);
+    p.spine = at(14, -24);
+    p.shoulderL = at(14, -46);
+    p.shoulderR = at(46, -46);
+    p.elbowL = at(-8, -30);
+    p.elbowR = at(64, -38);
+    p.handL = at(-26, -14);
+    p.handR = at(86, -26);
+    p.kneeL = at(-18, 34);
+    p.kneeR = at(6, 36);
+    p.footL = at(-46, SKELETON.footDropPx);
+    p.footR = at(-22, SKELETON.footDropPx);
     return p;
   })(),
-  /** KO : effondré sur le dos, tête à gauche (vers l'arrière). */
+  /** KO : effondré sur le dos, tête à l'arrière, corps à hauteur du sol. */
   ko: (() => {
     const p = idlePose();
-    p.head = { x: -1.0, y: 0.37 };
-    p.neck = { x: -0.8, y: 0.37 };
-    p.spine = { x: -0.4, y: 0.37 };
-    p.hip = { x: 0, y: 0.37 };
-    p.shoulderL = { x: -0.7, y: 0.2 };
-    p.shoulderR = { x: -0.7, y: 0.54 };
-    p.elbowL = { x: -0.85, y: -0.05 };
-    p.elbowR = { x: -0.5, y: 0.7 };
-    p.handL = { x: -1.1, y: -0.1 };
-    p.handR = { x: -0.3, y: 0.7 };
-    p.hipL = { x: 0.14, y: 0.37 };
-    p.hipR = { x: 0.14, y: 0.37 };
-    p.kneeL = { x: 0.5, y: 0.1 };
-    p.kneeR = { x: 0.5, y: 0.5 };
-    p.footL = { x: 0.85, y: 0.0 };
-    p.footR = { x: 0.85, y: 0.5 };
+    p.head = at(-90, 33);
+    p.neck = at(-72, 33);
+    p.spine = at(-36, 33);
+    p.hip = at(0, 33);
+    p.shoulderL = at(-63, 18);
+    p.shoulderR = at(-63, 48);
+    p.elbowL = at(-76, -5);
+    p.elbowR = at(-45, 63);
+    p.handL = at(-99, -9);
+    p.handR = at(-27, 63);
+    p.hipL = at(13, 33);
+    p.hipR = at(13, 33);
+    p.kneeL = at(45, 9);
+    p.kneeR = at(45, 45);
+    p.footL = at(77, 0);
+    p.footR = at(77, 45);
     return p;
   })(),
 };
@@ -185,29 +206,29 @@ const STATE_CLIPS: Record<FighterState, Clip> = Object.freeze({
   }),
   WALK: Object.freeze({
     keyframes: Object.freeze([
-      { time: 0, pose: translated(idlePose(), 0, 0.02), easing: (t: number) => t },
+      { time: 0, pose: translated(idlePose(), 0, 2), easing: (t: number) => t },
       { time: 0.5, pose: (() => {
         const p = idlePose();
-        p.kneeL = { x: -0.3, y: 0.3 };
-        p.footL = { x: -0.45, y: 0.4 };
-        p.kneeR = { x: 0.05, y: 0.28 };
-        p.footR = { x: 0.3, y: 0.5 };
+        p.kneeL = at(-28, 30);
+        p.footL = at(-42, 58);
+        p.kneeR = at(6, 32);
+        p.footR = at(30, SKELETON.footDropPx);
         return p;
       })(), easing: (t: number) => t },
-      { time: 1, pose: translated(idlePose(), 0, 0.02), easing: (t: number) => t },
+      { time: 1, pose: translated(idlePose(), 0, 2), easing: (t: number) => t },
     ]),
   }),
   CROUCH: staticClip(BASE_POSES.crouch),
   JUMP: staticClip((() => {
     const p = idlePose();
-    p.kneeL = { x: -0.3, y: 0.1 };
-    p.kneeR = { x: 0.3, y: 0.1 };
-    p.footL = { x: -0.15, y: 0.3 };
-    p.footR = { x: 0.35, y: 0.25 };
-    p.elbowL = { x: -0.45, y: -0.8 };
-    p.elbowR = { x: 0.45, y: -0.8 };
-    p.handL = { x: -0.6, y: -1.05 };
-    p.handR = { x: 0.6, y: -1.05 };
+    p.kneeL = at(-28, 10);
+    p.kneeR = at(28, 10);
+    p.footL = at(-14, 30);
+    p.footR = at(32, 26);
+    p.elbowL = at(-40, -52);
+    p.elbowR = at(40, -52);
+    p.handL = at(-54, -78);
+    p.handR = at(54, -78);
     return p;
   })()),
   ATTACK: staticClip(BASE_POSES.attack),
@@ -251,6 +272,16 @@ export class Stickman {
   private prevGuard = false;
 
   /**
+   * Ordonnée du hip (px écran) pour des pieds à `feetY` : le hip est ancré
+   * {@link SKELETON.footDropPx} au-dessus des pieds de la pose par défaut.
+   * @param feetY Ordonnée monde des pieds (px).
+   * @returns Ordonnée du hip (px).
+   */
+  private static hipY(feetY: number): number {
+    return feetY - SKELETON.footDropPx;
+  }
+
+  /**
    * @param fighter Combattant piloté (position, état, facing lus à chaque frame).
    * @param palette Palette du combattant (couleurs du corps et du glow).
    */
@@ -263,7 +294,7 @@ export class Stickman {
       glow: palette.glow,
       lineWidth: RENDER.limbWidth,
       scale: RENDER.stickmanScale,
-      origin: { x: fighter.x, y: fighter.y - 0.5 * RENDER.stickmanScale },
+      origin: { x: fighter.x, y: Stickman.hipY(fighter.y) },
       glowBlur: RENDER.glowBlur,
     };
     this.playState(fighter.state, this.fighter.blocking && FREE_STATES.has(fighter.state));
@@ -300,7 +331,7 @@ export class Stickman {
   render(ctx: CanvasRenderingContext2D): void {
     const origin: Vec2 = this.style.origin;
     origin.x = this.fighter.x;
-    origin.y = this.fighter.y - 0.5 * RENDER.stickmanScale;
+    origin.y = Stickman.hipY(this.fighter.y);
 
     ctx.save();
     if (this.fighter.facing === -1) {

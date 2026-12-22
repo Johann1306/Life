@@ -55,6 +55,14 @@ export function sampleClip(clip: Clip, t: number, out?: Pose): Pose {
   const e = a.easing(u);
 
   const target = out ?? ({} as Pose);
+  // Squash/stretch : mélangé si les deux keyframes le portent, sinon neutre.
+  const sa = a.pose.squash;
+  const sb = b.pose.squash;
+  if (sa !== undefined && sb !== undefined) {
+    target.squash = { x: lerp(sa.x, sb.x, e), y: lerp(sa.y, sb.y, e) };
+  } else {
+    delete target.squash;
+  }
   for (const id of SKELETON.jointIds) {
     const pa = a.pose[id];
     const pb = b.pose[id];

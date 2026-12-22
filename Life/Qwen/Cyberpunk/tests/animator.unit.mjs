@@ -256,6 +256,27 @@ const step = (anim, n) => { for (let i = 0; i < n; i++) anim.update(DT); };
   })());
 }
 
+// --- 11. Squash/stretch : blend et neutralité --------------------------------
+{
+  const withSquash = (sx, sy) => { const p = idlePose(); p.squash = { x: sx, y: sy }; return p; };
+  const a = withSquash(1.4, 0.6);
+  const b = withSquash(0.8, 1.2);
+  const anim = new Animator();
+  anim.play({ keyframes: [{ time: 0, pose: a, easing: (t) => t }, { time: 1, pose: b, easing: (t) => t }] }, 1, false, 1);
+  step(anim, 60);
+  const sq = anim.currentPose().squash;
+  check('squash : pose idle neutre (pas de clé)', idlePose().squash === undefined);
+  check('squash : échantillonné depuis le clip (t = 1 → {0.8, 1.2})',
+    sq !== undefined && near(sq.x, 0.8, 1e-6) && near(sq.y, 1.2, 1e-6), JSON.stringify(sq));
+
+  // Blend entre une pose à squash et une pose neutre → neutre en fin de blend.
+  const anim2 = new Animator();
+  anim2.play({ keyframes: [{ time: 0, pose: a, easing: (t) => t },
+    { time: 1, pose: idlePose(), easing: (t) => t }] }, 1, false, 1);
+  step(anim2, 60);
+  check('squash : clip neutre en arrivée → squash absent', anim2.currentPose().squash === undefined);
+}
+
 rmSync(out, { recursive: true, force: true });
 
 console.log(failures === 0 ? '\nANIMATOR UNIT: PASS' : `\nANIMATOR UNIT: FAIL (${failures})`);

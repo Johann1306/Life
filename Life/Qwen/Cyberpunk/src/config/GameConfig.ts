@@ -583,8 +583,38 @@ export type JointId =
   | 'hipL' | 'hipR' | 'kneeL' | 'kneeR' | 'footL' | 'footR';
 
 /**
- * Squelette du stickman : proportions et pose par défaut (T-007).
+ * Cibles de proportions du stickman, exprimées en px écran (V2.1) : tête
+ * (diamètre) 14, torse 52, bras 2×26, jambes 2×34. `SKELETON.defaultPose`
+ * est dérivé de ces valeurs (px → unités logiques via {@link SKELETON.px}).
+ */
+const SKEL_PX = {
+  /** Rayon de la tête px (diamètre 14). */
+  headRadius: 7,
+  /** Longueur du segment court cou → centre de la tête px. */
+  neck: 8,
+  /** Longueur du torse (cou → bassin) px. */
+  torso: 52,
+  /** Longueur du bras (épaule → coude) px. */
+  upperArm: 26,
+  /** Longueur de l'avant-bras (coude → main) px. */
+  foreArm: 26,
+  /** Longueur de la cuisse (hanche → genou) px. */
+  thigh: 34,
+  /** Longueur du tibia (genou → pied) px. */
+  shin: 34,
+  /** Largeur d'épaules px. */
+  shoulderWidth: 26,
+  /** Largeur de bassin px. */
+  hipWidth: 18,
+  /** Distance verticale hanches → pieds dans la pose par défaut px. */
+  footDrop: 68,
+} as const;
+
+/**
+ * Squelette du stickman : proportions et pose par défaut (T-007, V2.1).
  * Unités logiques : y négatif = vers le haut, l'origine (hip) est au centre.
+ * Conversions : 1 unité logique = {@link SKELETON.px} × px écran, soit
+ * `valeurLogique * RENDER.stickmanScale` px à l'écran.
  */
 export const SKELETON = {
   /** Ordre canonique des articulations (tuple immuable). */
@@ -594,32 +624,52 @@ export const SKELETON = {
     'elbowL', 'elbowR', 'handL', 'handR',
     'hipL', 'hipR', 'kneeL', 'kneeR', 'footL', 'footR',
   ] as const,
-  /** Rayon de la tête (unités logiques). */
-  headRadius: 0.13,
-  /** Largeur d'épaules (distance épaule gauche → épaule droite). */
-  shoulderWidth: 0.5,
-  /** Largeur de bassin (distance hanche gauche → hanche droite). */
-  hipWidth: 0.28,
-  /** Hauteur totale du debout (pieds → sommet de la tête). */
-  totalHeight: 1.8,
-  /** Pose par défaut : debout idle, symétrique, bras légèrement écartés, genoux fléchis. */
+  /** Facteur px écran → unités logiques (px × px = unités logiques). */
+  px: 1 / RENDER.stickmanScale,
+  /** Rayon de la tête (unités logiques ; 14 px de diamètre à l'écran). */
+  headRadius: SKEL_PX.headRadius / RENDER.stickmanScale,
+  /** Largeur d'épaules (distance épaule gauche → épaule droite, logique). */
+  shoulderWidth: SKEL_PX.shoulderWidth / RENDER.stickmanScale,
+  /** Largeur de bassin (distance hanche gauche → hanche droite, logique). */
+  hipWidth: SKEL_PX.hipWidth / RENDER.stickmanScale,
+  /** Longueur du cou (centre de la tête → cou, logique). */
+  neckLength: SKEL_PX.neck / RENDER.stickmanScale,
+  /** Longueur du torse (cou → bassin, logique). */
+  torsoLength: SKEL_PX.torso / RENDER.stickmanScale,
+  /** Longueur du bras (épaule → coude, logique). */
+  upperArmLength: SKEL_PX.upperArm / RENDER.stickmanScale,
+  /** Longueur de l'avant-bras (coude → main, logique). */
+  foreArmLength: SKEL_PX.foreArm / RENDER.stickmanScale,
+  /** Longueur de la cuisse (hanche → genou, logique). */
+  thighLength: SKEL_PX.thigh / RENDER.stickmanScale,
+  /** Longueur du tibia (genou → pied, logique). */
+  shinLength: SKEL_PX.shin / RENDER.stickmanScale,
+  /** Distance verticale hanches → pieds dans la pose par défaut (px écran). */
+  footDropPx: SKEL_PX.footDrop,
+  /** Hauteur totale du debout (pieds → sommet de la tête, logique). */
+  totalHeight: (SKEL_PX.footDrop + SKEL_PX.torso + SKEL_PX.neck + SKEL_PX.headRadius) / RENDER.stickmanScale,
+  /**
+   * Pose par défaut : debout, symétrique, jambes quasi tendues (cuisse 34 +
+   * tibia 34 px), bras pendants (26 + 26 px), tête reliée au cou par un
+   * segment court (8 px). Repère hip = {0, 0}, y positif vers le bas.
+   */
   defaultPose: {
-    head: { x: 0, y: -1.18 },
-    neck: { x: 0, y: -0.95 },
-    spine: { x: 0, y: -0.5 },
+    head: { x: 0, y: -(SKEL_PX.torso + SKEL_PX.neck) / RENDER.stickmanScale },
+    neck: { x: 0, y: -SKEL_PX.torso / RENDER.stickmanScale },
+    spine: { x: 0, y: -(SKEL_PX.torso / 2) / RENDER.stickmanScale },
     hip: { x: 0, y: 0 },
-    shoulderL: { x: -0.25, y: -0.9 },
-    shoulderR: { x: 0.25, y: -0.9 },
-    elbowL: { x: -0.3, y: -0.55 },
-    elbowR: { x: 0.3, y: -0.55 },
-    handL: { x: -0.32, y: -0.15 },
-    handR: { x: 0.32, y: -0.15 },
-    hipL: { x: -0.14, y: 0 },
-    hipR: { x: 0.14, y: 0 },
-    kneeL: { x: -0.16, y: 0.25 },
-    kneeR: { x: 0.16, y: 0.25 },
-    footL: { x: -0.18, y: 0.5 },
-    footR: { x: 0.18, y: 0.5 },
+    shoulderL: { x: -SKEL_PX.shoulderWidth / 2 / RENDER.stickmanScale, y: -SKEL_PX.torso / RENDER.stickmanScale },
+    shoulderR: { x: SKEL_PX.shoulderWidth / 2 / RENDER.stickmanScale, y: -SKEL_PX.torso / RENDER.stickmanScale },
+    elbowL: { x: -15 / RENDER.stickmanScale, y: -SKEL_PX.torso / RENDER.stickmanScale + SKEL_PX.upperArm / RENDER.stickmanScale },
+    elbowR: { x: 15 / RENDER.stickmanScale, y: -SKEL_PX.torso / RENDER.stickmanScale + SKEL_PX.upperArm / RENDER.stickmanScale },
+    handL: { x: -16 / RENDER.stickmanScale, y: 0 },
+    handR: { x: 16 / RENDER.stickmanScale, y: 0 },
+    hipL: { x: -SKEL_PX.hipWidth / 2 / RENDER.stickmanScale, y: 0 },
+    hipR: { x: SKEL_PX.hipWidth / 2 / RENDER.stickmanScale, y: 0 },
+    kneeL: { x: -10 / RENDER.stickmanScale, y: SKEL_PX.thigh / RENDER.stickmanScale },
+    kneeR: { x: 10 / RENDER.stickmanScale, y: SKEL_PX.thigh / RENDER.stickmanScale },
+    footL: { x: -11 / RENDER.stickmanScale, y: SKEL_PX.footDrop / RENDER.stickmanScale },
+    footR: { x: 11 / RENDER.stickmanScale, y: SKEL_PX.footDrop / RENDER.stickmanScale },
   } satisfies Record<JointId, Vec2>,
 } as const;
 

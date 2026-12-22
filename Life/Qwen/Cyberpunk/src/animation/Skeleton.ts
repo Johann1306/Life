@@ -6,8 +6,17 @@ import { RENDER, SKELETON } from '../config/GameConfig';
 import type { JointId } from '../config/GameConfig';
 import type { Vec2 } from '../core/Math';
 
-/** Positions de toutes les articulations d'un stickman. */
-export type Skeleton = Record<JointId, Vec2>;
+/**
+ * Squash/stretch global d'un stickman (V2.1) : `x` = échelle horizontale,
+ * `y` = échelle verticale, 1 = neutre. Appliqué autour du hip au rendu.
+ */
+export type Squash = { x: number; y: number };
+
+/**
+ * Positions de toutes les articulations d'un stickman, plus un squash/stretch
+ * global optionnel (`squash`, absent = neutre {1, 1}).
+ */
+export type Skeleton = Record<JointId, Vec2> & { squash?: Squash };
 
 /** Style de rendu du squelette (couleurs néon, épaisseur, échelle, origine). */
 export type SkeletonStyle = {
@@ -27,6 +36,7 @@ export type SkeletonStyle = {
 
 /** Paires d'articulations reliées par un os. */
 const BONES: readonly [JointId, JointId][] = [
+  ['head', 'neck'],
   ['neck', 'spine'],
   ['spine', 'hip'],
   ['shoulderL', 'neck'],
@@ -73,6 +83,16 @@ export function drawSkeleton(
   const py = (id: JointId): number => style.origin.y + joints[id].y * style.scale;
 
   ctx.save();
+  // Squash/stretch global autour du hip (origine) : sx ≠ 1 étire/comprime en x,
+  // sy ≠ 1 en y. Neutre (1, 1) → aucune transformation (rétro-compatibilité).
+  const squash = joints.squash;
+  const sx = squash?.x ?? 1;
+  const sy = squash?.y ?? 1;
+  if (sx !== 1 || sy !== 1) {
+    ctx.translate(style.origin.x, style.origin.y);
+    ctx.scale(sx, sy);
+    ctx.translate(-style.origin.x, -style.origin.y);
+  }
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
 
